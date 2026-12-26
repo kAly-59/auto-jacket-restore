@@ -33,9 +33,7 @@ https://github.com/user-attachments/assets/0f67fbe7-f03a-4b77-88e5-0c138b65a7c0
 
 | Target | Status |
 | --- | --- |
-| VODKA Continued 1.1.1 Stable | **Tested in-game — v1.1.0** |
-| VODKA Continued 1.1.0 Stable | **Tested in-game — v1.0.0** |
-| VODKA 0.9.2 | **Tested in-game — v1.0.0** |
+| VODKA Continued 1.1.1 | ** Tested in-game ** |
 | Jason and Lucia | Both supported, including companion restoration |
 | Other game builds or loaders | Not yet verified |
 
