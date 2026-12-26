@@ -27,7 +27,7 @@ https://github.com/user-attachments/assets/0f67fbe7-f03a-4b77-88e5-0c138b65a7c0
 - Handles both characters removing armor at the same time.
 - Session-long monitoring with a 500 ms polling interval.
 - Guarded restoration through the game's script context, with engine and outfit validation.
-- Single DLL installation. No VISE, additional mod dependency, or configuration file.
+- Single DLL installation.
 
 ## Compatibility
 
