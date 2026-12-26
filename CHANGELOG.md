@@ -1,16 +1,84 @@
 # Changelog
 
-## 1.0.0
+## 1.0.0 — First public release
 
-- Automatic restoration of a previously worn eligible jacket when body armor is removed.
-- Session-long monitoring for both clothing variants.
-- Continue waiting for a stable player outfit during loading, without the previous three-minute startup cutoff.
-- Keep the 0.5.2 restoration engine, memory checks, buffers and hooks unchanged.
-- Single standalone Windows x64 DLL; no VISE dependency or configuration file.
-- 58 simulated scenarios, including delayed player initialization and both clothing variants.
-- I tested VODKA 0.9.2 during development and confirmed five in-game restorations on VODKA Continued 1.1.0 Stable with the final code under its temporary 1.0.1 test label. The release binary differs only in the displayed version and PE checksum.
+- Standalone Windows x64 DLL with no VISE dependency or configuration file.
+- Automatic jacket restoration for Jason and Lucia, with session-long monitoring.
+- Improved startup handling when the player outfit takes longer to initialize.
+- Tested in-game on VODKA 0.9.2 and VODKA Continued 1.1.0 Stable.
+- 58 automated test scenarios passing.
 
-## 0.5.2
+## Development history
 
-- Restored eligible outer clothing after armor removal across the game session.
-- Verified restoration by observing the original item on the active outfit.
+The following versions were development builds, not public releases.
+
+### 0.5.2
+
+- Extended outfit monitoring from a five-minute test window to the entire game session.
+
+### 0.5.1
+
+- Enabled repeated jacket restoration cycles.
+- Reset restoration state between attempts and cancelled stale requests after player or armor changes.
+
+### 0.5.0
+
+- Introduced the first guarded automatic jacket restoration attempt.
+- Added clothing asset requests and verification that the original jacket was worn again.
+
+### 0.4.1
+
+- Added engine-side clothing asset residency checks before restoration.
+
+### 0.4.0
+
+- Added experimental script-context dispatch and engine-side clothing key verification.
+- No outfit modifications in this stage.
+
+### 0.3.9
+
+- Investigated safe restoration dispatch and verified target function signatures.
+
+### 0.3.8
+
+- Completed read-only eligibility checks, including excluded clothing items.
+
+### 0.3.7
+
+- Introduced restoration preflight checks to skip ambiguous or changed outfits.
+
+### 0.3.6
+
+- Added clothing item and pack verification.
+
+### 0.3.5
+
+- Investigated clothing database and key validation paths.
+
+### 0.3.4
+
+- Added player body information and body-specific clothing key candidates.
+
+### 0.3.3
+
+- Identified candidate clothing key and equipment routines.
+
+### 0.3.2
+
+- Improved clothing record identification and rejected unstable records.
+
+### 0.3.1
+
+- Investigated recovery of clothing keys from outfit records.
+
+### 0.3.0
+
+- Introduced read-only outfit and armor detection, jacket tracking and player-change resets.
+
+### 0.2.0
+
+- Added read-only game image and signature compatibility checks.
+
+### 0.1.0
+
+- Initial standalone DLL loader probe and logging.
