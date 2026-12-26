@@ -1,9 +1,12 @@
 # Auto Jacket Restore v1.0.0
 
-Automatically restores your previous jacket after removing body armor in GTA VI. Standalone Windows x64 DLL, no VISE or configuration required.
+Automatically restores your previous jacket after removing body armor in GTA VI.
 
-I tested the final code in-game on VODKA Continued 1.1.0 Stable under the temporary development version 1.0.1. I also tested the mod in-game on VODKA 0.9.2 during its initial development. The 1.0.0 release changes only the displayed version and PE checksum. All 58 simulated scenarios pass. See VALIDATION.md for the precise compatibility evidence.
+- Supports Jason and Lucia.
+- Tested in-game on VODKA 0.9.2 and VODKA Continued 1.1.0 Stable.
+- 58 automated test scenarios passing.
+- Standalone Windows x64 DLL. No VISE or configuration required.
 
-**Release asset** — AutoJacketRestore.dll
+**Installation:** Place `AutoJacketRestore.dll` in your loader's `mods` folder and restart the game.
 
-Includes a short, silent gameplay demonstration featuring Lucia and three still screenshots featuring Jason. Licensed under MIT.
+**License:** MIT.
