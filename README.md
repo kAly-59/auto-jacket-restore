@@ -35,9 +35,9 @@ https://github.com/user-attachments/assets/0f67fbe7-f03a-4b77-88e5-0c138b65a7c0
 | VODKA Continued 1.1.0 Stable | **Tested in-game** |
 | VODKA 0.9.2 | **Tested in-game** |
 | Jason and Lucia | Supported |
-| Other game builds or loaders | Unsupported until verified. |
+| Other game builds or loaders | Not yet verified |
 
-AJR checks the game image and expected code signatures before installing its hooks. If the required layout differs, restoration is disabled. A matching signature is necessary to operate safely and does not guarantee compatibility with every loader or mod combination.
+Using a different loader or game build? If AJR works for you or you would like support for a specific version, please let me know by [opening an issue](https://github.com/kAly-59/auto-jacket-restore/issues).
 
 ## Installation
 
@@ -61,8 +61,6 @@ A log named `AutoJacketRestore.log` is written next to the DLL. If reporting an 
 - [Build instructions](docs/BUILD.md)
 - [Validation and known limits](docs/VALIDATION.md)
 - [Changelog](CHANGELOG.md)
-
-AJR is an unofficial community mod and uses the existing game's clothing system. There is no network access, installer, or bundled game asset. The project is intended for compatible local gameplay environments.
 
 ## License
 
