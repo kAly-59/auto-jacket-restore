@@ -29,3 +29,10 @@ for case_id in 69 70 71 72 73 74; do
   fi
 done
 echo 'PASS: six automatic identity scenarios (both directions, NPC, duplicate, changed model, unknown active; 76 total)'
+for case_id in 47 55 56 67 68 69 70 39 40 61; do
+  AJR_DARNER_FIXTURE=1 timeout 20 "$runner" "$dll" "$case_id" >".build/logs/darner-$case_id.log" 2>&1 || { echo "FAIL Darner scenario $case_id"; exit 1; }
+done
+for profile in 2 3; do
+  AJR_DARNER_FIXTURE="$profile" timeout 20 "$runner" "$dll" 44 >".build/logs/darner-reject-$profile.log" 2>&1 || { echo "FAIL Darner rejection $profile"; exit 1; }
+done
+echo 'PASS: 12 Darner-profile scenarios (active, companion, switch, startup, conflict, rollback, mixed and changed signatures); 88 total'
