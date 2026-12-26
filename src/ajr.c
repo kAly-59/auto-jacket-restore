@@ -1,4 +1,4 @@
-/* AJR 0.4.1: verify engine asset residency after validated builder call. */
+/* Auto Jacket Restore 1.1.0: guarded jacket restoration for both protagonists. */
 typedef unsigned long long U64; typedef unsigned int U32; typedef unsigned short U16; typedef unsigned char U8; typedef void *H; typedef int BOOL; typedef U64 SIZE;
 #define MS __attribute__((ms_abi))
 extern U32 MS GetModuleFileNameW(H,U16*,U32);
@@ -145,16 +145,27 @@ static void derive_key(struct Piece*p,const struct Outfit*t){
  U32 defpack=0;if(!readmem(p->definition+0x3c,&defpack,4)||defpack!=pack)return;
  copy(p->derived_key,p->record,8);p->derived_key[8]=(U8)((t->gender<<4)|1);p->derived_key[9]=4;p->derived_key[10]=0xf;p->derived_key[11]=0xff;p->derived_valid=1;
 }
-static int snapshot(U64 game,int slot,struct Outfit*t){U64 ped=0,indices=0,pools=0,storage=0,es=0,metaobj=0,verify=0;U32 ecs=0,stride=0,count=0,again=0;U8 type=0;U16 dense=0;zero(t,sizeof *t);
- if(!readmem(game+PLAYER_GLOBAL,&ped,8)||!ped||!readmem(ped+0x30,&type,1)||type!=3||!readmem(ped+0x9c,&ecs,4)||(ecs&0x3e0000)!=0x60000)return 0;
+static int snapshot_target(U64 game,int slot,struct Outfit*t,U64 target,U64 anchor){U64 ped=0,indices=0,pools=0,storage=0,es=0,metaobj=0,verify=0;U32 ecs=0,stride=0,count=0,again=0;U8 type=0;U16 dense=0;zero(t,sizeof *t);
+ if(!readmem(game+PLAYER_GLOBAL,&ped,8)||!ped)return 0;
+ if(target){if(ped!=anchor||ped==target)return 0;ped=target;}
+ if(!readmem(ped+0x30,&type,1)||type!=3||!readmem(ped+0x9c,&ecs,4)||(ecs&0x3e0000)!=0x60000)return 0;
  if(!readmem(game+ECS_STRIDE,&stride,4)||stride<=(U32)slot||stride>512||!readmem(game+ECS_INDICES,&indices,8)||!indices||!readmem(game+ECS_POOLS,&pools,8)||!pools)return 0;
  if(!readmem(indices+2*((U64)(ecs&0x1ffff)*stride+slot),&dense,2)||dense==0xffff||!readmem(pools+16*(U64)slot,&storage,8)||!storage||!readmem(pools+16*(U64)slot+8,&es,8)||es<0x170||es>0x10000)return 0;
  read_body(t,ped);
  metaobj=storage+es*dense;if(!readmem(metaobj+0x160,&count,4)||!count||count>MAX_PARTS)return 0;
  for(U32 i=0;i<count;i++){U64 block=0,entry=0,def=0;U32 ids[2];if(!readmem(metaobj+0x168+8*(i/3),&block,8)||!block)return 0;entry=block+0x28*(i%3);if(!readmem(entry,&def,8)||!def||!readmem(def+0x50,ids,8)||!ids[1])return 0;struct Piece *piece=&t->part[t->n++];piece->item=ids[0];piece->cat=ids[1];if(ids[0]&&(jacket(ids[1])||armor(ids[1]))){recover_key(piece,entry,def);derive_key(piece,t);}}
- if(!readmem(metaobj+0x160,&again,4)||again!=count||!readmem(game+PLAYER_GLOBAL,&verify,8)||verify!=ped||!readmem(ped+0x9c,&again,4)||again!=ecs)return 0;
+ if(!readmem(metaobj+0x160,&again,4)||again!=count||!readmem(game+PLAYER_GLOBAL,&verify,8)||verify!=(target?anchor:ped)||!readmem(ped+0x9c,&again,4)||again!=ecs)return 0;
  if(t->body_valid){U64 m=0;U32 v=0;if(!readmem(ped+0x20,&m,8)||m!=t->model||!readmem(m+0x264,&v,4)||v!=t->body_field)return 0;}
+ if(target){U64 v=0;U32 d=0;U16 idx=0;U8 ty=0;
+  if(!t->body_valid||!readmem(ped+0x30,&ty,1)||ty!=3||
+     !readmem(game+ECS_STRIDE,&d,4)||d!=stride||
+     !readmem(game+ECS_INDICES,&v,8)||v!=indices||!readmem(game+ECS_POOLS,&v,8)||v!=pools||
+     !readmem(indices+2*((U64)(ecs&0x1ffff)*stride+slot),&idx,2)||idx!=dense||
+     !readmem(pools+16*(U64)slot,&v,8)||v!=storage||!readmem(pools+16*(U64)slot+8,&v,8)||v!=es||
+     !readmem(game+PLAYER_GLOBAL,&v,8)||v!=anchor)return 0;
+ }
  t->ped=ped;t->ecs=ecs;for(U32 i=1;i<t->n;i++){struct Piece tmp;copy(&tmp,&t->part[i],sizeof tmp);U32 j=i;while(j&&less(&tmp,&t->part[j-1])){copy(&t->part[j],&t->part[j-1],sizeof tmp);j--;}copy(&t->part[j],&tmp,sizeof tmp);}return 1;}
+static int snapshot(U64 game,int slot,struct Outfit*t){return snapshot_target(game,slot,t,0,0);}
 static int eq(const struct Outfit*a,const struct Outfit*b){if(a->ped!=b->ped||a->ecs!=b->ecs||a->n!=b->n||a->body_valid!=b->body_valid||(a->body_valid&&(a->model!=b->model||a->body_field!=b->body_field)))return 0;for(U32 i=0;i<a->n;i++){const struct Piece*x=&a->part[i],*y=&b->part[i];if(x->item!=y->item||x->cat!=y->cat||x->key_state!=y->key_state||!same(x->key,y->key,12)||x->derived_valid!=y->derived_valid||(x->derived_valid&&!same(x->derived_key,y->derived_key,12)))return 0;}return 1;}
 static void bytes_log(H f,const U8*bytes,U32 n){for(U32 i=0;i<n;i++)hex(f,bytes[i],2);}
 static void piece_log(H f,const struct Piece*p){
@@ -233,7 +244,7 @@ static void exclusion_evidence(H f,const struct Outfit*t){
 }
 /* Atomic vtable slot redirection, no code patches. The wrapper preserves
    the original call's argument registers/stack and tail-jumps to original Run.
-   The one actual game call constructs a key in our own buffer; no equip call. */
+   The guarded dispatcher builds keys, requests assets and equips one item. */
 static const U32 run_slots[]={0x0654FDA8,0x0654FE68,0x065604B8,0x06560578};
 __attribute__((visibility("hidden"))) U64 ajr_run_original; __attribute__((visibility("hidden"))) volatile U32 ajr_dispatch_state;
 extern __attribute__((visibility("hidden"))) void ajr_run_hook(void);
@@ -246,7 +257,49 @@ static U8 request_out[16] __attribute__((aligned(16)));
 
 static U8 engine_key[16] __attribute__((aligned(16)));
 struct PendingBuild {U64 ped,model;U32 ecs,body,item,pack,gender;U8 key[12];};
+/* Exact model metadata observed on both controlled and companion entities.
+   Do not identify protagonists by body field, clothing, ECS index or adjacency.
+   Unknown variants fail closed for automatic discovery; explicit switches
+   retain the original validated-identity path. */
+static U32 model_role(U64 model){
+ U32 h[3],pair[2],id=0,detail=0;
+ if(!model||!readmem(model+0x110,h,sizeof h)||!readmem(model+0x170,pair,sizeof pair)||
+    !readmem(model+0x218,&id,4)||!readmem(model+0x25c,&detail,4)||
+    h[0]!=h[1]||h[0]!=h[2]||h[0]!=id)return 0;
+ if(id==0x2fe5af54u&&pair[0]==0xff31a8c6u&&pair[1]==0xd058819fu&&detail==0x1f1bec15u)return 1;
+ if(id==0x257e5bacu&&pair[0]==0x2b161c68u&&pair[1]==0x072b3ff4u&&detail==0x080b4e9bu)return 2;
+ return 0;
+}
+static U32 pending_auto_role;
+static int partner_auto;
 static struct PendingBuild pending_build;
+static U64 pending_anchor,pending_anchor_model;
+static U32 pending_anchor_ecs,pending_anchor_body;
+static int identity_matches(U64 ped,U32 ecs,U64 model,U32 body){
+ U64 m=0;U32 e=0,b=0;U8 type=0;
+ return ped&&model&&readmem(ped+0x30,&type,1)&&type==3&&
+ readmem(ped+0x9c,&e,4)&&e==ecs&&(e&0x3e0000)==0x60000&&
+ readmem(ped+0x20,&m,8)&&m==model&&readmem(m+0x264,&b,4)&&b==body;
+}
+static int pending_target_matches(void){
+ U64 active=0;
+ if(!readmem(game_base+PLAYER_GLOBAL,&active,8))return 0;
+ if(pending_anchor){
+  if(active!=pending_anchor||active==pending_build.ped||
+     !identity_matches(active,pending_anchor_ecs,pending_anchor_model,pending_anchor_body))return 0;
+ }else if(active!=pending_build.ped)return 0;
+ if(pending_anchor){
+  if(pending_auto_role&&(model_role(pending_build.model)!=pending_auto_role||model_role(pending_anchor_model)!=3-pending_auto_role))return 0;
+  return identity_matches(pending_build.ped,pending_build.ecs,pending_build.model,pending_build.body);
+ }
+ U64 model=0;U32 ecs=0,body=0;
+ return readmem(active+0x9c,&ecs,4)&&ecs==pending_build.ecs&&readmem(active+0x20,&model,8)&&model==pending_build.model&&readmem(model+0x264,&body,4)&&body==pending_build.body;
+}
+static int pending_snapshot_matches(void){
+ if(pending_anchor&&!pending_target_matches())return 0;
+ if(!snapshot_target(game_base,metaped_slot,&hook_outfit,pending_anchor?pending_build.ped:0,pending_anchor)||!eq(&hook_outfit,&pending_outfit))return 0;
+ return !pending_anchor||pending_target_matches();
+}
 static int context_slot(U64 ctx,U32 *idx,U8 *state){
  U64 vt=0,thread=0;if(!readmem(ctx,&vt,8)||!readmem(ctx+8,&thread,8)||!thread||!readmem(thread+0x344,state,1))return 0;
  for(U32 i=0;i<4;i++)if(vt==game_base+run_slots[i]-0x88){*idx=i;return 1;}return 0;
@@ -254,7 +307,7 @@ static int context_slot(U64 ctx,U32 *idx,U8 *state){
 static int fingerprint(U32 rva,const U8*sig,U32 n){U8 buf[128];return n<=sizeof buf&&readmem(game_base+rva,buf,n)&&same(buf,sig,n);}
 static void restore_step(void){
  if(!restore_layout_ok||!fingerprint(0x019E4DD0,resident_sig,sizeof resident_sig)||!fingerprint(0x007A0E80,request_sig,sizeof request_sig)||!fingerprint(0x007A0EE0,request_tail,sizeof request_tail)||!fingerprint(0x019E4E60,equip_sig,sizeof equip_sig)||!fingerprint(0x019E4EE0,equip_tail,sizeof equip_tail)){restore_result=4;return;}
- if(!snapshot(game_base,metaped_slot,&hook_outfit)||!eq(&hook_outfit,&pending_outfit)){restore_result=3;return;}
+ if(!pending_snapshot_matches()){restore_result=3;return;}
  typedef U8(MS *Resident)(const U8*);
  typedef void(MS *Request)(U8*,const U8*,U32,const float*,const void*,const void*);
  typedef U8(MS *Equip)(void*,U8*,U8,U64,const void*,const void*);
@@ -263,6 +316,7 @@ static void restore_step(void){
  if(((Resident)(game_base+0x019E4DD0))(engine_key)){
   resident_result=1;
   U64 proxy=0;if(!readmem(pending_build.ped+0x28,&proxy,8)||!proxy){restore_result=3;return;}
+  if(pending_anchor){U64 again=0;if(!pending_snapshot_matches()||!readmem(pending_build.ped+0x28,&again,8)||again!=proxy){restore_result=3;return;}}
   restore_result=((Equip)(game_base+0x019E4E60))((void*)pending_build.ped,engine_key,1,0,empty_done,empty_failed)?1:5;
   return;
  }
@@ -283,8 +337,7 @@ void MS __attribute__((used,noinline)) ajr_dispatch_tick(U64 ctx){
  if(thread_state!=2&&thread_state!=3)return;
  U32 want=state;if(!__atomic_compare_exchange_n(&ajr_dispatch_state,&want,3,0,__ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE))return;
  if(state==5){restore_step();__atomic_store_n(&ajr_dispatch_state,6,__ATOMIC_RELEASE);return;}
- U64 ped=0,model=0;U32 ecs=0,body=0;
- if(!readmem(game_base+PLAYER_GLOBAL,&ped,8)||ped!=pending_build.ped||!readmem(ped+0x9c,&ecs,4)||ecs!=pending_build.ecs||!readmem(ped+0x20,&model,8)||model!=pending_build.model||!readmem(model+0x264,&body,4)||body!=pending_build.body){engine_result=3;goto finish;}
+ if(!pending_target_matches()||(pending_anchor&&!pending_snapshot_matches())){engine_result=3;goto finish;}
  /* Builder's body + all three eligibility checks were validated read-only.
     It takes no ped pointer and returns the address of the supplied buffer. */
  U8 check_bytes[128];if(!readmem(game_base+0x01A67930,check_bytes,sizeof builder_sig)||!same(check_bytes,builder_sig,sizeof builder_sig)){engine_result=4;goto finish;}
@@ -317,6 +370,30 @@ static void remove_bridge(H f){
   logtext(f,"BRIDGE_REMOVE slot=");hex(f,i,1);logtext(f,result==1?" OK\r\n":result==-1?" POINTER_RESTORED_PROTECTION_WARNING\r\n":" NOT_CHANGED_OR_FAILED\r\n");if(result)installed_mask&=~(1u<<i);
  }bridge_installed=0;
 }
+/* Re-read exact known signatures after the game has a stable outfit.
+   Never accept changed code based on a partial match. */
+static void recheck_run_at_ready(H f){
+ if(run_layout_ok) return;
+ logtext(f,"BRIDGE_DIAGNOSTIC: rechecking after player initialization\r\n");
+ int a=check(f,game_base,0x03DE1F10,run_sig0,sizeof run_sig0,"Run ready +00");
+ int b=check(f,game_base,0x03DE1F90,run_sig1,sizeof run_sig1,"Run ready +80");
+ int c=check(f,game_base,0x03DE2010,run_sig2,sizeof run_sig2,"Run ready +100");
+ run_layout_ok=a&&b&&c;
+ if(run_layout_ok){logtext(f,"BRIDGE_DIAGNOSTIC: ORIGINAL_SIGNATURES_RECOVERED\r\n");return;}
+ logtext(f,"BRIDGE_DIAGNOSTIC: ORIGINAL_SIGNATURES_STILL_MISMATCH (no hook)\r\n");
+ if(!a)dump(f,game_base,0x03DE1F10,sizeof run_sig0,"Run actual +00");
+ if(!b)dump(f,game_base,0x03DE1F90,sizeof run_sig1,"Run actual +80");
+ if(!c)dump(f,game_base,0x03DE2010,sizeof run_sig2,"Run actual +100");
+ for(U32 i=0;i<4;i++){
+  U64 ptr=0;
+  logtext(f,"BRIDGE_DIAGNOSTIC: slot RVA=");hex(f,run_slots[i],8);
+  if(readmem(game_base+run_slots[i],&ptr,8)){
+   logtext(f," pointer=");hex(f,ptr,16);
+   if(ptr>=game_base&&ptr-game_base<0x10000000ULL){logtext(f," target RVA=");hex(f,ptr-game_base,8);}
+  }else logtext(f," UNREADABLE");
+  logtext(f,"\r\n");
+ }
+}
 static int install_bridge(H f){
  if(!run_layout_ok||!body_layout_ok||!db_layout_ok||!exclusion_layout_ok){logtext(f,"BRIDGE_INSTALL: SIGNATURE_UNVERIFIED\r\n");return 0;}
  ajr_run_original=game_base+0x03DE1F10;
@@ -326,10 +403,17 @@ static int install_bridge(H f){
  for(U32 i=0;i<4;i++){int result=update_slot(game_base+run_slots[i],ajr_run_original,(U64)ajr_run_hook);if(result)installed_mask|=1u<<i;if(result!=1){logtext(f,"BRIDGE_INSTALL: PATCH_FAILED (ROLLBACK)\r\n");remove_bridge(f);return 0;}}
  bridge_installed=1;__atomic_store_n(&ajr_dispatch_state,1,__ATOMIC_RELEASE);logtext(f,"BRIDGE_INSTALL: OK (4 DATA SLOTS, NO CODE PATCH)\r\n");return 1;
 }
-static void queue_builder(H f,const struct Outfit*t,const struct Piece*p){
- if(!bridge_installed||!__atomic_load_n(&bridge_seen,__ATOMIC_ACQUIRE)||observed_until||__atomic_load_n(&ajr_dispatch_state,__ATOMIC_ACQUIRE)!=0){logtext(f,"ENGINE_KEY_TEST: BRIDGE_NOT_READY_OR_BUSY\r\n");return;}
+static int queue_builder(H f,const struct Outfit*t,const struct Piece*p,const struct Outfit*anchor){
+ if(!bridge_installed||!__atomic_load_n(&bridge_seen,__ATOMIC_ACQUIRE)||observed_until||__atomic_load_n(&ajr_dispatch_state,__ATOMIC_ACQUIRE)!=0){logtext(f,"ENGINE_KEY_TEST: BRIDGE_NOT_READY_OR_BUSY\r\n");return 0;}
+ pending_auto_role=0;
+ if(anchor&&partner_auto){
+  U32 ar=model_role(anchor->model),pr=model_role(t->model);
+  if(!ar||pr!=3-ar){logtext(f,"PARTNER_RESTORE: MODEL_IDENTITY_UNVERIFIED\r\n");return 0;}
+  pending_auto_role=pr;
+ }
+ pending_anchor=anchor?anchor->ped:0;pending_anchor_ecs=anchor?anchor->ecs:0;pending_anchor_model=anchor?anchor->model:0;pending_anchor_body=anchor?anchor->body_field:0;
  pending_build.ped=t->ped;pending_build.model=t->model;pending_build.ecs=t->ecs;pending_build.body=t->body_field;pending_build.item=p->item;pending_build.pack=u32(p->derived_key+4);pending_build.gender=t->gender;copy(pending_build.key,p->derived_key,12);copy(&pending_outfit,t,sizeof pending_outfit);engine_result=resident_result=restore_result=request_count=poll_count=0;
- __atomic_store_n(&ajr_dispatch_state,2,__ATOMIC_RELEASE);logtext(f,"ENGINE_KEY_TEST: QUEUED (RESTORE TEST)\r\n");
+ __atomic_store_n(&ajr_dispatch_state,2,__ATOMIC_RELEASE);logtext(f,"ENGINE_KEY_TEST: QUEUED (RESTORE TEST)\r\n");if(anchor)logtext(f,"PARTNER_RESTORE: QUEUED\r\n");return 1;
 }
 static void report_bridge(H f){
  static U32 reported_seen,wait_ticks,last_requests;
@@ -351,27 +435,215 @@ static void observe_restore(H f,const struct Outfit*t){
  if(!observed_until)return;
  if(t->ped!=pending_build.ped||t->ecs!=pending_build.ecs||hasarmor(t)){logtext(f,"RESTORE: OBSERVATION_CANCELLED\r\n");observed_until=0;return;}
  if(t->ped==pending_build.ped&&t->ecs==pending_build.ecs&&!hasarmor(t)){
-  for(U32 i=0;i<t->n;i++)if(jacket(t->part[i].cat)&&t->part[i].item==pending_build.item){logtext(f,"RESTORE: VERIFIED_WORN\r\n");observed_until=0;return;}
+  for(U32 i=0;i<t->n;i++)if(jacket(t->part[i].cat)&&t->part[i].item==pending_build.item){logtext(f,pending_anchor?"PARTNER_RESTORE: VERIFIED_WORN\r\n":"RESTORE: VERIFIED_WORN\r\n");observed_until=0;return;}
  }
  if(tick>=observed_until){logtext(f,"RESTORE: NOT_OBSERVED\r\n");observed_until=0;}
+}
+static int restore_validated(H f,const struct Outfit*t,const struct Piece*p,const struct Outfit*anchor){
+ for(U32 i=0;i<t->n;i++)if(jacket(t->part[i].cat)){logtext(f,t->part[i].item==p->item&&t->part[i].cat==p->cat?"RESTORE_PREFLIGHT: ALREADY_WORN (SKIP)\r\n":"RESTORE_PREFLIGHT: OTHER_OUTER_PIECE (SKIP)\r\n");return 0;}
+ if(hasarmor(t)||!db_layout_ok||!p->derived_valid||!t->body_valid){logtext(f,"RESTORE_PREFLIGHT: IDENTITY_OR_KEY_UNVERIFIED (SKIP)\r\n");return 0;}
+ U64 root=0,addr=0,again=0;U8 h[48],h2[48];struct DbResult a,b;
+ if(!readmem(game_base+0x0AB566C0,&root,8)||!address_add(root,(U64)t->gender*48,&addr)||!readmem(addr,h,48)){logtext(f,"RESTORE_PREFLIGHT: DATABASE_UNREADABLE\r\n");return 0;}
+ U32 pack=u32(p->derived_key+4);verify_pack(h,p->item,pack,&a);verify_pack(h,p->item,pack,&b);
+ if(!readmem(game_base+0x0AB566C0,&again,8)||again!=root||!readmem(addr,h2,48)||!same(h,h2,48)||!same((const U8*)&a,(const U8*)&b,sizeof a)||a.status!=DB_PACK_MATCH){logtext(f,"RESTORE_PREFLIGHT: SAVED_PACK_NOT_CONFIRMED (SKIP)\r\n");return 0;}
+ int excluded=exclusion_check(t,p->item);if(excluded!=0){logtext(f,excluded==1?"RESTORE_PREFLIGHT: ITEM_EXCLUDED (SKIP)\r\n":"RESTORE_PREFLIGHT: EXCLUSION_UNVERIFIED (SKIP)\r\n");return 0;}
+ logtext(f,"RESTORE_PREFLIGHT: READY_READ_ONLY item=");hex(f,p->item,8);logtext(f," key=");bytes_log(f,p->derived_key,12);logtext(f," (GUARDED EQUIP)\r\n");return queue_builder(f,t,p,anchor);
+}
+static struct Piece active_retry_piece;
+static U64 active_retry_ped,active_retry_model;
+static U32 active_retry_ecs,active_retry_body,active_retry_until;
+static void active_retry_tick(H f,const struct Outfit*t){
+ if(!active_retry_until)return;
+ if(tick>=active_retry_until||!t->body_valid||t->ped!=active_retry_ped||t->ecs!=active_retry_ecs||t->model!=active_retry_model||t->body_field!=active_retry_body||hasarmor(t)){active_retry_until=0;return;}
+ for(U32 i=0;i<t->n;i++)if(jacket(t->part[i].cat)){active_retry_until=0;return;}
+ if(observed_until||__atomic_load_n(&ajr_dispatch_state,__ATOMIC_ACQUIRE)!=0)return;
+ active_retry_until=0;restore_validated(f,t,&active_retry_piece,0);
 }
 static void restore_preflight(H f,const struct Outfit*t){
  if(!saved_n){logtext(f,"RESTORE_PREFLIGHT: NO_SAVED_JACKET\r\n");return;}
  if(saved_n!=1){logtext(f,"RESTORE_PREFLIGHT: MULTIPLE_OUTER_PIECES (SKIP)\r\n");return;}
- const struct Piece*p=&saved[0];
- for(U32 i=0;i<t->n;i++)if(jacket(t->part[i].cat)){logtext(f,t->part[i].item==p->item&&t->part[i].cat==p->cat?"RESTORE_PREFLIGHT: ALREADY_WORN (SKIP)\r\n":"RESTORE_PREFLIGHT: OTHER_OUTER_PIECE (SKIP)\r\n");return;}
- if(hasarmor(t)||!db_layout_ok||!p->derived_valid||!saved_body_valid||!t->body_valid||saved_ped!=t->ped||saved_ecs!=t->ecs||saved_model!=t->model||saved_body!=t->body_field){logtext(f,"RESTORE_PREFLIGHT: IDENTITY_OR_KEY_UNVERIFIED (SKIP)\r\n");return;}
- U64 root=0,addr=0,again=0;U8 h[48],h2[48];struct DbResult a,b;
- if(!readmem(game_base+0x0AB566C0,&root,8)||!address_add(root,(U64)t->gender*48,&addr)||!readmem(addr,h,48)){logtext(f,"RESTORE_PREFLIGHT: DATABASE_UNREADABLE\r\n");return;}
- U32 pack=u32(p->derived_key+4);verify_pack(h,p->item,pack,&a);verify_pack(h,p->item,pack,&b);
- if(!readmem(game_base+0x0AB566C0,&again,8)||again!=root||!readmem(addr,h2,48)||!same(h,h2,48)||!same((const U8*)&a,(const U8*)&b,sizeof a)||a.status!=DB_PACK_MATCH){logtext(f,"RESTORE_PREFLIGHT: SAVED_PACK_NOT_CONFIRMED (SKIP)\r\n");return;}
- int excluded=exclusion_check(t,p->item);if(excluded!=0){logtext(f,excluded==1?"RESTORE_PREFLIGHT: ITEM_EXCLUDED (SKIP)\r\n":"RESTORE_PREFLIGHT: EXCLUSION_UNVERIFIED (SKIP)\r\n");return;}
- logtext(f,"RESTORE_PREFLIGHT: READY_READ_ONLY item=");hex(f,p->item,8);logtext(f," key=");bytes_log(f,p->derived_key,12);logtext(f," (GUARDED EQUIP)\r\n");queue_builder(f,t,p);
+ if(!saved_body_valid||!t->body_valid||saved_ped!=t->ped||saved_ecs!=t->ecs||saved_model!=t->model||saved_body!=t->body_field){logtext(f,"RESTORE_PREFLIGHT: IDENTITY_OR_KEY_UNVERIFIED (SKIP)\r\n");return;}
+ if(pending_anchor&&(observed_until||__atomic_load_n(&ajr_dispatch_state,__ATOMIC_ACQUIRE)!=0)){
+  copy(&active_retry_piece,&saved[0],sizeof active_retry_piece);active_retry_ped=t->ped;active_retry_model=t->model;active_retry_ecs=t->ecs;active_retry_body=t->body_field;active_retry_until=tick+24;
+  logtext(f,"RESTORE: WAITING_FOR_PARTNER_JOB\r\n");return;
+ }
+ restore_validated(f,t,&saved[0],0);
 }
 static void detect(H f,const struct Outfit*t){if(t->ped!=last.ped||t->ecs!=last.ecs||(last.body_valid&&t->body_valid&&last.model!=t->model)){saved_n=0;last_outer_tick=0;logtext(f,"PLAYER_CHANGED (memory reset)\r\n");}int prev=last.ped==t->ped&&last.ecs==t->ecs&&(!last.body_valid||!t->body_valid||last.model==t->model)&&hasarmor(&last),now=hasarmor(t);logtext(f,"OUTFIT_CHANGED: count=");hex(f,t->n,4);logtext(f,now?" armor=ON\r\n":" armor=OFF\r\n");
  if(t->body_valid){logtext(f,"PLAYER_BODY_FIELD=");hex(f,t->body_field,8);logtext(f," gender=");hex(f,t->gender,1);logtext(f,"\r\n");}else logtext(f,"PLAYER_BODY_FIELD: UNVERIFIED\r\n");database_evidence(f,t);exclusion_evidence(f,t);for(U32 i=0;i<t->n;i++)if(jacket(t->part[i].cat)||armor(t->part[i].cat)){piece_log(f,&t->part[i]);}if(!prev&&now){if(tick-last_outer_tick>4)saved_n=0;logtext(f,"ARMOR_EQUIPPED: saved outer pieces=");hex(f,saved_n,4);logtext(f,"\r\n");for(U32 i=0;i<saved_n;i++)piece_log(f,&saved[i]);}if(prev&&!now){logtext(f,"ARMOR_REMOVED: restore candidates (NOT APPLIED)=");hex(f,saved_n,4);logtext(f,"\r\n");for(U32 i=0;i<saved_n;i++)piece_log(f,&saved[i]);restore_preflight(f,t);saved_n=0;}if(!now){U32 n=0;for(U32 i=0;i<t->n;i++)if(jacket(t->part[i].cat)&&t->part[i].item)copy(&saved[n++],&t->part[i],sizeof saved[0]);if(n){saved_n=n;last_outer_tick=tick;saved_ped=t->ped;saved_ecs=t->ecs;saved_model=t->model;saved_body=t->body_field;saved_body_valid=t->body_valid;}else if(tick-last_outer_tick>4)saved_n=0;}copy(&last,t,sizeof last);}
+/* Read-only companion discovery and identity validation. */
+struct ProbeIdentity { U64 ped,model; U32 ecs,body; };
+struct ProbePart { U32 cat,item; };
+struct ProbeOutfit { U32 total,n,armor_n,jacket_n; struct ProbePart part[MAX_PARTS]; };
+static struct ProbeIdentity probe_active,probe_candidate;
+static struct ProbeOutfit probe_a,probe_b,probe_last;
+static U32 probe_failures;
+static int probe_readable;
+static int probe_identity_matches(const struct ProbeIdentity *id){
+ U64 model=0; U32 ecs=0,body=0; U8 type=0;
+ return id->ped && id->model &&
+  readmem(id->ped+0x30,&type,1) && type==3 &&
+  readmem(id->ped+0x9c,&ecs,4) && ecs==id->ecs && (ecs&0x3e0000)==0x60000 &&
+  readmem(id->ped+0x20,&model,8) && model==id->model &&
+  readmem(model+0x264,&body,4) && body==id->body;
+}
+static int probe_read(U64 game,int slot,const struct ProbeIdentity *id,struct ProbeOutfit *o){
+ U64 indices=0,pools=0,storage=0,es=0,addr=0,dense_addr=0,active=0,check_ptr=0;
+ U32 stride=0,count=0,again=0; U16 dense=0,check_dense=0;
+ zero(o,sizeof *o);
+ if(!probe_identity_matches(id) || !readmem(game+PLAYER_GLOBAL,&active,8) || !active || active==id->ped) return 0;
+ if(slot<0 || !readmem(game+ECS_STRIDE,&stride,4) || stride<=(U32)slot || stride>512 ||
+    !readmem(game+ECS_INDICES,&indices,8) || !readmem(game+ECS_POOLS,&pools,8) ||
+    !address_add(indices,2*((U64)(id->ecs&0x1ffff)*stride+(U32)slot),&dense_addr) ||
+    !readmem(dense_addr,&dense,2) || dense==0xffff ||
+    !address_add(pools,16*(U64)slot,&addr) || !readmem(addr,&storage,8) ||
+    !readmem(addr+8,&es,8) || es<0x170 || es>0x10000 ||
+    !address_add(storage,es*dense,&addr) ||
+    !readmem(addr+0x160,&count,4) || !count || count>MAX_PARTS) return 0;
+ o->total=count;
+ for(U32 i=0;i<count;i++){
+  U64 block=0,entry=0,def=0; U32 ids[2];
+  if(!readmem(addr+0x168+8*(i/3),&block,8) ||
+     !address_add(block,0x28*(i%3),&entry) ||
+     !readmem(entry,&def,8) || !def || !readmem(def+0x50,ids,8) || !ids[1]) return 0;
+  if(!jacket(ids[1]) && !armor(ids[1])) continue;
+  struct ProbePart part={ids[1],ids[0]};
+  U32 j=o->n++;
+  while(j && (o->part[j-1].cat>part.cat || (o->part[j-1].cat==part.cat && o->part[j-1].item>part.item))){
+   o->part[j]=o->part[j-1]; j--;
+  }
+  o->part[j]=part;
+  if(jacket(ids[1])&&ids[0]) o->jacket_n++;
+  if(armor(ids[1])) o->armor_n++;
+ }
+ if(!readmem(addr+0x160,&again,4) || again!=count ||
+    !readmem(game+ECS_STRIDE,&again,4) || again!=stride ||
+    !readmem(game+ECS_INDICES,&check_ptr,8) || check_ptr!=indices ||
+    !readmem(game+ECS_POOLS,&check_ptr,8) || check_ptr!=pools ||
+    !readmem(dense_addr,&check_dense,2) || check_dense!=dense ||
+    !readmem(pools+16*(U64)slot,&check_ptr,8) || check_ptr!=storage ||
+    !readmem(pools+16*(U64)slot+8,&check_ptr,8) || check_ptr!=es ||
+    !probe_identity_matches(id) || !readmem(game+PLAYER_GLOBAL,&check_ptr,8) || check_ptr!=active) return 0;
+ return 1;
+}
+static void probe_log_id(H f,const char *label,const struct ProbeIdentity *id){
+ logtext(f,label);logtext(f," ped=");hex(f,id->ped,16);logtext(f," ecs=");hex(f,id->ecs,8);
+ logtext(f," model=");hex(f,id->model,16);logtext(f," body=");hex(f,id->body,8);logtext(f,"\r\n");
+}
+/* The 0x100-spaced neighborhood is only a bounded discovery mechanism.
+   A candidate must have the exact opposite protagonist model, a distinct
+   live ECS handle and stable identity, then pass the usual full outfit checks. */
+static int automatic_partner(const struct Outfit*active,struct ProbeIdentity*out){
+ U32 role=model_role(active->model),n=0;U64 ped=0;
+ if(!role||!active->body_valid||!identity_matches(active->ped,active->ecs,active->model,active->body_field)||
+    !readmem(game_base+PLAYER_GLOBAL,&ped,8)||ped!=active->ped)return 0;
+ for(int k=-8;k<=8;k++){
+  if(!k)continue;
+  U64 candidate=k<0?active->ped-(U64)(-k)*0x100:active->ped+(U64)k*0x100;
+  struct ProbeIdentity id={0};U8 ty=0;
+  if(candidate<0x10000||candidate>0x7fffffffffffULL-0x1000||candidate==active->ped||
+     !readmem(candidate+0x30,&ty,1)||ty!=3||!readmem(candidate+0x9c,&id.ecs,4)||
+     (id.ecs&0x1ffffu)==(active->ecs&0x1ffffu)||(id.ecs&0x3e0000)!=0x60000||
+     !readmem(candidate+0x20,&id.model,8)||id.model==active->model||model_role(id.model)!=3-role||
+     !readmem(id.model+0x264,&id.body,4))continue;
+  id.ped=candidate;
+  if(!probe_identity_matches(&id)||model_role(id.model)!=3-role)continue;
+  if(++n==1)*out=id;
+ }
+ if(!readmem(game_base+PLAYER_GLOBAL,&ped,8)||ped!=active->ped||
+    !identity_matches(active->ped,active->ecs,active->model,active->body_field)||model_role(active->model)!=role)return 0;
+ return n==1?1:n>1?-1:0;
+}
+static void partner_probe(H f,U64 game,int slot,const struct Outfit *current){
+ if(!current->body_valid) return;
+ struct ProbeIdentity now={current->ped,current->model,current->ecs,current->body_field};
+ if(!probe_active.ped || probe_active.ped!=now.ped || probe_active.ecs!=now.ecs ||
+    probe_active.model!=now.model || probe_active.body!=now.body){
+  probe_log_id(f,"PARTNER_PROBE: ACTIVE", &now);
+  zero(&probe_candidate,sizeof probe_candidate);partner_auto=0;
+  if(probe_active.ped && probe_active.ped!=now.ped && probe_active.ecs!=now.ecs){
+   probe_candidate=probe_active;
+   probe_log_id(f,"PARTNER_PROBE: PREVIOUS_PLAYER_CANDIDATE", &probe_candidate);
+  }
+  probe_active=now;probe_readable=0;probe_failures=0;
+ }
+ struct ProbeIdentity found={0};int result=automatic_partner(current,&found);
+ if(result==1){
+  if(!same((const U8*)&found,(const U8*)&probe_candidate,sizeof found)){
+   probe_candidate=found;probe_readable=0;probe_failures=0;
+   probe_log_id(f,"PARTNER_AUTO: IDENTIFIED", &found);
+  }else if(!partner_auto)probe_log_id(f,"PARTNER_AUTO: IDENTIFIED", &found);
+  partner_auto=1;
+ }else if(partner_auto||result<0){
+  if(probe_candidate.ped)logtext(f,result<0?"PARTNER_AUTO: AMBIGUOUS (SKIP)\r\n":"PARTNER_AUTO: IDENTITY_LOST\r\n");
+  zero(&probe_candidate,sizeof probe_candidate);probe_readable=0;probe_failures=0;partner_auto=0;
+ }
+ if(!probe_candidate.ped) return;
+ if(!probe_read(game,slot,&probe_candidate,&probe_a) ||
+    !probe_read(game,slot,&probe_candidate,&probe_b) ||
+    !same((const U8*)&probe_a,(const U8*)&probe_b,sizeof probe_a)){
+  if(++probe_failures==4){
+   logtext(f,"PARTNER_PROBE: CANDIDATE_LOST (switch again to reacquire)\r\n");
+   zero(&probe_candidate,sizeof probe_candidate);probe_readable=0;partner_auto=0;
+  }
+  return;
+ }
+ probe_failures=0;
+ if(!probe_readable || !same((const U8*)&probe_last,(const U8*)&probe_b,sizeof probe_b)){
+  logtext(f,probe_readable?"PARTNER_PROBE: CANDIDATE_OUTFIT_CHANGED":"PARTNER_PROBE: CANDIDATE_READABLE");
+  logtext(f," armor=");hex(f,probe_b.armor_n,4);logtext(f," jackets=");hex(f,probe_b.jacket_n,4);
+  logtext(f," pieces=");hex(f,probe_b.total,4);logtext(f,"\r\n");
+  for(U32 i=0;i<probe_b.n;i++){
+   logtext(f,"PARTNER_PROBE: PIECE category=");hex(f,probe_b.part[i].cat,8);
+   logtext(f," item=");hex(f,probe_b.part[i].item,8);logtext(f,"\r\n");
+  }
+  copy(&probe_last,&probe_b,sizeof probe_last);probe_readable=1;
+ }
+}
+/* Keep partner clothing history independent and cancel on any unstable identity.
+   The original player has priority on the shared single-job dispatch bridge. */
+static struct Outfit partner_full_a,partner_full_b;
+static struct ProbeIdentity partner_history_id;
+static struct Piece partner_saved;
+static U32 partner_saved_n,partner_previous_armor,partner_last_outer,partner_wait_until;
+static int partner_history_valid;
+static void reset_partner_history(void){
+ partner_history_valid=0;partner_saved_n=partner_previous_armor=partner_last_outer=partner_wait_until=0;
+}
+static void partner_restore_tick(H f,U64 game,int slot,const struct Outfit*active){
+ if(!active->body_valid||!probe_readable||probe_failures||!probe_candidate.ped||
+    !snapshot_target(game,slot,&partner_full_a,probe_candidate.ped,active->ped)||
+    !snapshot_target(game,slot,&partner_full_b,probe_candidate.ped,active->ped)||
+    !eq(&partner_full_a,&partner_full_b)||!partner_full_b.body_valid||
+    partner_full_b.ecs!=probe_candidate.ecs||partner_full_b.model!=probe_candidate.model||
+    partner_full_b.body_field!=probe_candidate.body){reset_partner_history();return;}
+ const struct Outfit*t=&partner_full_b;
+ if(!partner_history_valid||!same((const U8*)&partner_history_id,(const U8*)&probe_candidate,sizeof probe_candidate)){
+  reset_partner_history();partner_history_valid=1;partner_history_id=probe_candidate;
+ }
+ if(pending_anchor&&observed_until){
+  if(active->ped==pending_anchor&&t->ped==pending_build.ped)observe_restore(f,t);
+  else {logtext(f,"PARTNER_RESTORE: OBSERVATION_CANCELLED\r\n");observed_until=0;}
+ }
+ U32 now=hasarmor(t),n=0;const struct Piece*outer=0;
+ for(U32 i=0;i<t->n;i++)if(jacket(t->part[i].cat)&&t->part[i].item){outer=&t->part[i];n++;}
+ if(now){
+  if(!partner_previous_armor){partner_wait_until=0;if(tick-partner_last_outer>4)partner_saved_n=0;
+   logtext(f,"PARTNER_ARMOR_EQUIPPED: saved outer pieces=");hex(f,partner_saved_n,4);logtext(f,"\r\n");}
+ }else{
+  if(partner_previous_armor){logtext(f,"PARTNER_ARMOR_REMOVED: saved outer pieces=");hex(f,partner_saved_n,4);logtext(f,"\r\n");if(partner_saved_n==1&&!n)partner_wait_until=tick+12;else partner_saved_n=0;}
+  if(n){partner_wait_until=0;partner_saved_n=n;partner_last_outer=tick;if(n==1)copy(&partner_saved,outer,sizeof partner_saved);}
+  else if(partner_wait_until){
+   if(tick>=partner_wait_until){partner_wait_until=partner_saved_n=0;logtext(f,"PARTNER_RESTORE: WAIT_TIMEOUT\r\n");}
+   else if(!active_retry_until&&!observed_until&&__atomic_load_n(&ajr_dispatch_state,__ATOMIC_ACQUIRE)==0&&bridge_installed&&__atomic_load_n(&bridge_seen,__ATOMIC_ACQUIRE)){
+    restore_validated(f,t,&partner_saved,active);partner_wait_until=partner_saved_n=0;
+   }
+  }else if(tick-partner_last_outer>4)partner_saved_n=0;
+ }
+ partner_previous_armor=now;
+}
 static U32 MS worker(H self){H pinned=0;if(!GetModuleHandleExW(5,(const U16*)(U64)worker,&pinned))return 0;U32 n=GetModuleFileNameW(self,path,2048),start=0;if(!n||n>=2048)return 0;for(U32 i=0;i<n;i++)if(path[i]=='\\'||path[i]=='/')start=i+1;if(start+sizeof(logname)/2>2048)return 0;for(U32 i=0;i<sizeof(logname)/2;i++)path[start+i]=logname[i];H f=CreateFileW(path,0x40000000,1,0,2,0x80,0);if(f==(H)-1)return 0;
- logtext(f,"Auto Jacket Restore v1.0.0 - session-long jacket restoration\r\nTarget: VODKA 0.9.2\r\nGame hooks: 4 verified vtable slots only; Game writes: guarded single-piece equip\r\nWaiting for game image...\r\n");U64 game=0;for(U32 i=0;i<30;i++){game=find_image();if(game)break;Sleep(2000);}if(!game){logtext(f,"Game image not found.\r\n");goto end;}
+ logtext(f,"Auto Jacket Restore v1.1.0 - automatic protagonist detection (x64)\r\nTarget: VODKA 0.9.2\r\nGame hooks: 4 verified vtable slots only; Game writes: guarded single-piece equip\r\nWaiting for game image...\r\n");U64 game=0;for(U32 i=0;i<30;i++){game=find_image();if(game)break;Sleep(2000);}if(!game){logtext(f,"Game image not found.\r\n");goto end;}
  if(!check(f,game,0x05172940,player_sig,sizeof player_sig,"Player worker")||!check(f,game,0x00FE83B0,meta,sizeof meta,"MetaPed resolver"))goto end;
  int slot=get_slot(game);if(slot<0){logtext(f,"MetaPed layout could not be decoded.\r\n");dump(f,game,0x00FE83B0,96,"MetaPed getter bytes");goto end;}logtext(f,"MetaPed component slot: ");hex(f,slot,2);logtext(f,"\r\n");game_base=game;metaped_slot=slot;equip_fingerprints(f,game);dispatch_evidence(f,game);logtext(f,"Waiting for active player (session-long)...\r\n");
  /* Keep the 0.5.2 snapshot and equality checks intact. A menu or slow
@@ -382,6 +654,6 @@ static U32 MS worker(H self){H pinned=0;if(!GetModuleHandleExW(5,(const U16*)(U6
   Sleep(500);
   if(++wait==120){logtext(f,"Still waiting for stable player outfit (60s window): first_reads=");hex(f,first_ok,4);logtext(f," second_reads=");hex(f,second_ok,4);logtext(f,"\r\n");wait=first_ok=second_ok=0;}
  }
- install_bridge(f);logtext(f,"PLAYER_OUTFIT_READ: OK\r\nWatching clothing changes for the entire game session.\r\n");detect(f,&b);
- for(;;){Sleep(500);tick++;report_bridge(f);if(!snapshot(game,slot,&a)||!snapshot(game,slot,&b)||!eq(&a,&b)){if(observed_until&&tick>=observed_until){logtext(f,"RESTORE: NOT_OBSERVED\r\n");observed_until=0;}if(++invalid>=4){zero(&last,sizeof last);saved_n=0;invalid=0;}continue;}invalid=0;observe_restore(f,&b);if(!eq(&last,&b))detect(f,&b);else if(!hasarmor(&b)){for(U32 k=0;k<b.n;k++)if(jacket(b.part[k].cat)&&b.part[k].item){last_outer_tick=tick;break;}}}end:if(installed_mask)remove_bridge(f);logtext(f,"Probe ended.\r\n");CloseHandle(f);return 0;}
+ recheck_run_at_ready(f);install_bridge(f);logtext(f,"PLAYER_OUTFIT_READ: OK\r\nWatching clothing changes for the entire game session.\r\nPARTNER_AUTO: automatic identification enabled; switch fallback for unknown models.\r\n");detect(f,&b);partner_probe(f,game,slot,&b);
+ for(;;){Sleep(500);tick++;report_bridge(f);if(!snapshot(game,slot,&a)||!snapshot(game,slot,&b)||!eq(&a,&b)){if(observed_until&&tick>=observed_until){logtext(f,"RESTORE: NOT_OBSERVED\r\n");observed_until=0;}reset_partner_history();active_retry_until=0;if(++invalid>=4){zero(&last,sizeof last);saved_n=0;invalid=0;}continue;}invalid=0;partner_probe(f,game,slot,&b);if(!pending_anchor)observe_restore(f,&b);if(!eq(&last,&b))detect(f,&b);else if(!hasarmor(&b)){for(U32 k=0;k<b.n;k++)if(jacket(b.part[k].cat)&&b.part[k].item){last_outer_tick=tick;break;}}active_retry_tick(f,&b);partner_restore_tick(f,game,slot,&b);if(pending_anchor&&observed_until&&tick>=observed_until){logtext(f,"PARTNER_RESTORE: NOT_OBSERVED\r\n");observed_until=0;}}end:if(installed_mask)remove_bridge(f);logtext(f,"Probe ended.\r\n");CloseHandle(f);return 0;}
 BOOL MS DllMain(H self,U32 reason,H reserved){(void)reserved;if(reason==1){DisableThreadLibraryCalls(self);H t=CreateThread(0,0,worker,self,0,0);if(t)CloseHandle(t);}return 1;}
