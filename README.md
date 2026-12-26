@@ -39,7 +39,7 @@ AJR checks the game image and expected code signatures before installing its hoo
 ## Installation
 
 1. Close the game and its loader.
-2. Download `AutoJacketRestore.dll` from the release when available.
+2. Download [`AutoJacketRestore.dll`](https://github.com/kAly-59/auto-jacket-restore/releases/latest/download/AutoJacketRestore.dll) from the [latest release](https://github.com/kAly-59/auto-jacket-restore/releases/latest).
 3. Remove any older AJR DLL from the loader's `mods` directory and place the new DLL there.
 4. Start the game normally.
 
