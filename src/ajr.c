@@ -89,7 +89,14 @@ static int darner_run_matches(H f,U64 game){
  }
  return valid;
 }
-static int run_layout_ok,resident_layout_ok,restore_layout_ok,run_darner;
+/* LMB runtime profile observed in the supplied test log:
+   exact 128-byte changed entry plus the two unchanged VODKA blocks.
+   No wildcard matching or mixing with Darner. */
+static const U8 lmb_run_sig0[]={0x41,0x57,0x41,0x56,0x41,0x54,0x56,0x57,0x55,0x53,0x48,0x83,0xec,0x30,0x48,0x8b,0x41,0x08,0x48,0x89,0xce,0x65,0x48,0x8b,0x0c,0x25,0x58,0x00,0x00,0x00,0x4c,0x89,0xcb,0x44,0x89,0xc5,0x49,0x89,0xd6,0x44,0x8b,0xb8,0x48,0x03,0x00,0x00,0x8b,0x05,0xe8,0x6b,0x02,0x03,0x48,0x8b,0x04,0xc1,0xeb,0x0c,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00,0xe8,0xa5,0xe0,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x48,0x8b,0x00,0x80,0xb8,0x48,0x0f,0x00,0x00,0x00,0x75,0x51,0xe8,0x90,0xe0,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x48,0x8b,0x00,0xc6,0x80,0x48,0x0f,0x00,0x00,0x01,0xe8,0x7d,0xe0,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x48,0x8b,0x0d,0xf2,0xf9,0xad,0x05,0x48,0x8b};
+static int lmb_run_matches(H f,U64 game,int b,int c){
+ return b&&c&&check(f,game,0x03DE1F10,lmb_run_sig0,sizeof lmb_run_sig0,"LMB Run +00");
+}
+static int run_layout_ok,resident_layout_ok,restore_layout_ok,run_darner,run_lmb;
 static void dispatch_evidence(H f,U64 game){
  int a=check(f,game,0x03DE1F10,run_sig0,sizeof run_sig0,"Script context Run +00");
  int b=check(f,game,0x03DE1F90,run_sig1,sizeof run_sig1,"Script context Run +80");
@@ -102,6 +109,7 @@ static void dispatch_evidence(H f,U64 game){
  restore_layout_ok=resident_layout_ok&&r&&rt&&e&&et;
  run_layout_ok=a&&b&&c;
  if(!run_layout_ok){run_darner=darner_run_matches(f,game);run_layout_ok=run_darner;if(run_darner)logtext(f,"DISPATCH_PROFILE: DARNER_TLS\r\n");}
+ if(!run_layout_ok){run_lmb=lmb_run_matches(f,game,b,c);run_layout_ok=run_lmb;if(run_lmb)logtext(f,"DISPATCH_PROFILE: LMB\r\n");}
  logtext(f,run_layout_ok?"DISPATCH_SIGNATURES: MATCH\r\n":"DISPATCH_SIGNATURES: NOT VERIFIED\r\n");
 }
 /* Verified worker prefix from the user's v0.2.0 log. */
@@ -395,15 +403,17 @@ static void remove_bridge(H f){
 /* Re-read exact known signatures after the game has a stable outfit.
    Never accept changed code based on a partial match. */
 static void recheck_run_at_ready(H f){
- if(run_layout_ok&&!run_darner) return;
+ if(run_layout_ok&&!run_darner&&!run_lmb) return;
  logtext(f,"BRIDGE_DIAGNOSTIC: rechecking after player initialization\r\n");
  int a=check(f,game_base,0x03DE1F10,run_sig0,sizeof run_sig0,"Run ready +00");
  int b=check(f,game_base,0x03DE1F90,run_sig1,sizeof run_sig1,"Run ready +80");
  int c=check(f,game_base,0x03DE2010,run_sig2,sizeof run_sig2,"Run ready +100");
- run_layout_ok=a&&b&&c;run_darner=0;
+ run_layout_ok=a&&b&&c;run_darner=0;run_lmb=0;
  if(run_layout_ok){logtext(f,"BRIDGE_DIAGNOSTIC: ORIGINAL_SIGNATURES_RECOVERED\r\n");return;}
  run_darner=darner_run_matches(f,game_base);run_layout_ok=run_darner;
  if(run_darner){logtext(f,"BRIDGE_DIAGNOSTIC: DARNER_SIGNATURES_VERIFIED\r\n");return;}
+ run_lmb=lmb_run_matches(f,game_base,b,c);run_layout_ok=run_lmb;
+ if(run_lmb){logtext(f,"BRIDGE_DIAGNOSTIC: LMB_SIGNATURES_VERIFIED\r\n");return;}
  logtext(f,"BRIDGE_DIAGNOSTIC: ORIGINAL_SIGNATURES_STILL_MISMATCH (no hook)\r\n");
  if(!a)dump(f,game_base,0x03DE1F10,sizeof run_sig0,"Run actual +00");
  if(!b)dump(f,game_base,0x03DE1F90,sizeof run_sig1,"Run actual +80");
@@ -667,7 +677,7 @@ static void partner_restore_tick(H f,U64 game,int slot,const struct Outfit*activ
  partner_previous_armor=now;
 }
 static U32 MS worker(H self){H pinned=0;if(!GetModuleHandleExW(5,(const U16*)(U64)worker,&pinned))return 0;U32 n=GetModuleFileNameW(self,path,2048),start=0;if(!n||n>=2048)return 0;for(U32 i=0;i<n;i++)if(path[i]=='\\'||path[i]=='/')start=i+1;if(start+sizeof(logname)/2>2048)return 0;for(U32 i=0;i<sizeof(logname)/2;i++)path[start+i]=logname[i];H f=CreateFileW(path,0x40000000,1,0,2,0x80,0);if(f==(H)-1)return 0;
- logtext(f,"Auto Jacket Restore v1.1.1 (multi-port) - automatic protagonist detection (x64)\r\nTargets: VODKA 0.9.2 / VODKA Continued / Darner (auto profile)\r\nGame hooks: 4 verified vtable slots only; Game writes: guarded single-piece equip\r\nWaiting for game image...\r\n");U64 game=0;for(U32 i=0;i<30;i++){game=find_image();if(game)break;Sleep(2000);}if(!game){logtext(f,"Game image not found.\r\n");goto end;}
+ logtext(f,"Auto Jacket Restore v1.1.2 (multi-port) - automatic protagonist detection (x64)\r\nTargets: VODKA 0.9.2 / VODKA Continued / Darner / LMB (auto profile)\r\nGame hooks: 4 verified vtable slots only; Game writes: guarded single-piece equip\r\nWaiting for game image...\r\n");U64 game=0;for(U32 i=0;i<30;i++){game=find_image();if(game)break;Sleep(2000);}if(!game){logtext(f,"Game image not found.\r\n");goto end;}
  if(!check(f,game,0x05172940,player_sig,sizeof player_sig,"Player worker")||!check(f,game,0x00FE83B0,meta,sizeof meta,"MetaPed resolver"))goto end;
  int slot=get_slot(game);if(slot<0){logtext(f,"MetaPed layout could not be decoded.\r\n");dump(f,game,0x00FE83B0,96,"MetaPed getter bytes");goto end;}logtext(f,"MetaPed component slot: ");hex(f,slot,2);logtext(f,"\r\n");game_base=game;metaped_slot=slot;equip_fingerprints(f,game);dispatch_evidence(f,game);logtext(f,"Waiting for active player (session-long)...\r\n");
  /* Keep the 0.5.2 snapshot and equality checks intact. A menu or slow
