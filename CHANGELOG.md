@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 — Companion support
+
+- Added automatic companion detection and independent restoration for Jason and Lucia.
+- Handles simultaneous and staggered armor removal without mixing the characters' outfits.
+- Revalidates character identity before restoration and skips ambiguous candidates.
+- Improved startup signature validation after the player outfit becomes available.
+- Tested in-game on VODKA Continued 1.1.1: both characters, including automatic detection without switching.
+- 76 automated test scenarios passing.
+
 ## 1.0.0 — First public release
 
 - Standalone Windows x64 DLL with no VISE dependency or configuration file.
