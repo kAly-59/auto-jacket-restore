@@ -10,7 +10,7 @@ typedef unsigned short W;
 #define MS __attribute__((ms_abi))
 static char logbuf[32768];
 static char logfile[2048];
-static unsigned used, opened, closed, mode, slept, late_start;
+static unsigned used, opened, closed, mode, slept, late_start, transient_run;
 static unsigned (MS *pending)(void*); static void *pending_arg;
 static unsigned MS GetModuleFileNameW(void *h,W *b,unsigned cap) {
  const char *s=h?"C:\\Vodka\\mods\\AutoJacketRestore.dll":"C:\\Vodka\\vodka.exe";
@@ -39,15 +39,21 @@ static void *MS CreateThread(void *a,uint64_t sz,unsigned (MS *fn)(void*),void *
 #define CTX 0x160110000ULL
 #define THREAD 0x160120000ULL
 static const uint64_t slot_rvas[]={0x0654FDA8,0x0654FE68,0x065604B8,0x06560578};
-static unsigned calls,builds,residencies,requests,equips,in_dispatch;
-static unsigned female_case(void){return mode==55||(mode==56&&slept>=20&&slept<40);}
+static unsigned calls,builds,residencies,requests,equips,in_dispatch,probe_unstable_reads,partner_equips,active_equips;
+static unsigned female_case(void){return mode==55||mode==66||mode==70||(mode==56&&slept>=20&&slept<40);}
 static uint64_t *slot_ptr(unsigned i){return (uint64_t*)(BASE+slot_rvas[i]);}
 static uint64_t MS fake_run(uint64_t a,uint64_t b,uint64_t c,uint64_t d,uint64_t e,uint64_t f){assert(a==CTX&&b==2&&c==3&&d==4&&e==5&&f==6);calls++;return 0x123456789abcdef0ULL;}
-static unsigned char *MS fake_builder(unsigned char *buf,uint32_t item,uint32_t gender,uint32_t pack){assert(item==0x1234abcd&&gender==female_case()&&pack==0x44e21c90);builds++;memcpy(buf,&item,4);memcpy(buf+4,&pack,4);buf[8]=(gender<<4)|1;buf[9]=4;buf[10]=3;buf[11]=mode==41?0:255;return buf;}
-static unsigned char MS fake_resident(const unsigned char *buf){assert(buf[0]==0xcd&&buf[1]==0xab&&buf[8]==(female_case()?0x11:1)&&buf[9]==4&&buf[10]==15&&buf[11]==255);residencies++;return mode==45||mode==50?0:mode==47||mode==49?requests>0:1;}
+static unsigned job_gender(void){return mode==67?(builds==0):mode==68?(builds!=0):female_case();}
+static unsigned char *MS fake_builder(unsigned char *buf,uint32_t item,uint32_t gender,uint32_t pack){assert(item==0x1234abcd&&gender==job_gender()&&pack==0x44e21c90);builds++;memcpy(buf,&item,4);memcpy(buf+4,&pack,4);buf[8]=(gender<<4)|1;buf[9]=4;buf[10]=3;buf[11]=mode==41?0:255;return buf;}
+static unsigned char MS fake_resident(const unsigned char *buf){assert(buf[0]==0xcd&&buf[1]==0xab&&buf[8]==((mode==67?builds==1:mode==68?builds==2:female_case())?0x11:1)&&buf[9]==4&&buf[10]==15&&buf[11]==255);residencies++;return mode==45||mode==50?0:mode==47||mode==49?requests>0:1;}
 static void check_empty(const unsigned char*p){assert(((uintptr_t)p&15)==0);for(int i=0;i<32;i++)assert(!p[i]);}
 static void MS fake_request(unsigned char*out,const unsigned char*key,uint32_t flags,const float*pos,const unsigned char*d,const unsigned char*f){assert(flags==0&&((uintptr_t)pos&15)==0&&key[10]==15);check_empty(d);check_empty(f);requests++;if(mode!=50)memcpy(out,key,12);}
-static unsigned char MS fake_equip(void*ped,unsigned char*key,unsigned char m,uint64_t stamp,const unsigned char*d,const unsigned char*f){assert(ped==(void*)0x160000000ULL&&key[10]==15&&m==1&&stamp==0);check_empty(d);check_empty(f);equips++;return mode!=48&&!(mode==53&&equips==1);}
+static unsigned char MS fake_equip(void*ped,unsigned char*key,unsigned char m,uint64_t stamp,const unsigned char*d,const unsigned char*f){assert(key[10]==15&&m==1&&stamp==0);
+ if(mode==67||mode==68){
+  if(ped==(void*)0x160000000ULL){assert(key[8]==1);partner_equips++;}
+  else {assert(ped==(void*)0x160200000ULL&&key[8]==0x11);active_equips++;}
+ }else if(mode>=69)assert(ped==(void*)0x160000100ULL);else assert(ped==(void*)0x160000000ULL);
+ check_empty(d);check_empty(f);equips++;return mode!=48&&!(mode==53&&equips==1);}
 static void page(uint64_t a){void *p=(void*)(a&~4095ULL);void *r=mmap(p,4096,PROT_READ|PROT_WRITE|PROT_EXEC,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED_NOREPLACE,-1,0);if(r!=p)assert(r==MAP_FAILED);}
 static void stub(uint64_t a,void *f){page(a);unsigned char *p=(void*)a;p[0]=0x48;p[1]=0xb8;memcpy(p+2,&f,8);p[10]=0xff;p[11]=0xe0;}
 static void setup(void){if(mode<38)return;for(unsigned i=0;i<4;i++){uint64_t *v=slot_ptr(i);page((uint64_t)(v-17));page((uint64_t)v);for(unsigned j=0;j<17;j++)v[j-17L]=BASE+0x1000+j*16;*v=RUN;}if(mode==39)*slot_ptr(1)=BASE+0x1234;stub(RUN,fake_run);stub(BUILDER,fake_builder);stub(RESIDENT,fake_resident);stub(REQUEST,fake_request);stub(EQUIP,fake_equip);}
@@ -57,8 +63,66 @@ static void MS Sleep(unsigned ms){assert(ms==2000||ms==500);slept++;if(slept==70
 static uint64_t MS VirtualQuery(const void *p,void *out,uint64_t n){(void)p;(void)out;(void)n;return 0;}
 static void rel(unsigned char *b,unsigned off,unsigned dest){uint32_t x=dest-(0x00FE83B0+off+7);memcpy(b+off+3,&x,4);}
 static int MS ReadProcessMemory(void *proc,const void *ptr,void *out,uint64_t n,uint64_t *got){
- assert(proc==(void*)-1);*got=0;uint64_t a=(uintptr_t)ptr; if(mode==2||a<0x140000000ULL)return 0; uint64_t r=a-0x140000000ULL;
+ assert(proc==(void*)-1);*got=0;uint64_t a=(uintptr_t)ptr; if(mode==2||a<0x140000000ULL)return 0; if(mode>=69&&a>=0x160000100ULL&&a<0x160000200ULL){
+ if(slept<12)return 0;a=0x160200000ULL+(a-0x160000100ULL);
+ }uint64_t r=a-0x140000000ULL;
  unsigned char bytes[208]={0}; unsigned elapsed=slept>=late_start?slept-late_start:0;unsigned phase=elapsed<4?0:elapsed<10?1:2; if(mode>=52)phase=slept<20?phase:slept<24?0:slept<30?1:slept<40?2:slept<44?0:slept<50?1:2;unsigned cycle=slept<20?1:slept<40?2:3;if(mode==54){phase=slept<40?phase:slept<640?0:slept<650?1:2;cycle=slept<20?1:slept<40?2:3;}int worn=(mode==47&&equips)||(mode>=52&&equips>=cycle&&!(mode==53&&cycle==1));uint64_t v=0;uint32_t w=0;uint16_t h=0;
+ if(mode>=57){
+  int second=mode<69&&slept>=20 && !(mode==60 && slept>=50);
+  phase=0; worn=0;
+  if(second && a>=0x160030400ULL && a<0x160090000ULL){
+   phase=slept<25?0:slept<30?1:2;worn=(mode==67||mode==68)?partner_equips>0:equips>0;
+  }
+  /* A stable second entity with its own ECS entry and clothing storage. */
+  if(r==0x0AB56E38 && n==8){v=(mode==63&&in_dispatch&&slept>=31)?0x160000000ULL:second?0x160200000ULL:0x160000000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if(a==0x16000009cULL && n==4 && ((mode==58 && second)||(mode==62&&in_dispatch&&slept>=31))){w=0x60003;memcpy(bytes,&w,4);goto probe_read_done;}
+  if(a==0x160000028ULL&&n==8&&mode==64&&in_dispatch&&slept>=31){goto probe_read_done;}
+  if(a==0x160030400ULL+0x160&&n==4&&mode==65&&second&&slept<25){w=1;memcpy(bytes,&w,4);goto probe_read_done;}
+  if((mode==67||mode==68)&&a==0x160200028ULL&&n==8){v=0x160250000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if(mode>=69&&(a>=0x160090000ULL&&a<0x160090300ULL||a>=0x160210000ULL&&a<0x160210300ULL)){
+   int is_partner=a>=0x160210000ULL;unsigned off=a-(is_partner?0x160210000ULL:0x160090000ULL);
+   unsigned role=is_partner?(mode==70?2:1):(mode==70?1:2);
+   if((mode==71&&is_partner)||(mode==74&&!is_partner)||(mode==73&&is_partner&&in_dispatch&&slept>=31))role=0;
+   uint32_t hash=role==1?0x2fe5af54:role==2?0x257e5bac:0xdeadbeef;
+   if(off==0x110&&n==12){for(int j=0;j<3;j++)memcpy(bytes+j*4,&hash,4);goto probe_read_done;}
+   if(off==0x170&&n==8){uint32_t pair[2]={role==1?0xff31a8c6:0x2b161c68,role==1?0xd058819f:0x072b3ff4};memcpy(bytes,pair,8);goto probe_read_done;}
+   if(off==0x218&&n==4){memcpy(bytes,&hash,4);goto probe_read_done;}
+   if(off==0x25c&&n==4){w=role==1?0x1f1bec15:0x080b4e9b;memcpy(bytes,&w,4);goto probe_read_done;}
+   if(off==0x264&&n==4){w=(is_partner&&mode==70)?0x12345678:0xF6A70676;memcpy(bytes,&w,4);goto probe_read_done;}
+  }
+  if(mode==72&&slept>=12){
+   if(a==0x160000230ULL&&n==1){bytes[0]=3;goto probe_read_done;}
+   if(a==0x16000029cULL&&n==4){w=0x60003;memcpy(bytes,&w,4);goto probe_read_done;}
+   if(a==0x160000220ULL&&n==8){v=0x160210000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  }
+  if(mode>=69&&a==0x160200028ULL&&n==8){v=0x160250000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if(a==0x160200030ULL && n==1){bytes[0]=3;goto probe_read_done;}
+  if(a==0x16020009cULL && n==4){w=0x60002;memcpy(bytes,&w,4);goto probe_read_done;}
+  if(a==0x160200020ULL && n==8){v=0x160210000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if(a==0x160210264ULL && n==4){w=0x12345678;memcpy(bytes,&w,4);goto probe_read_done;}
+  if(a==0x160010000ULL+2*(2*77+0x12) && n==2){h=2;memcpy(bytes,&h,2);goto probe_read_done;}
+  if(a==0x160030800ULL+0x160 && n==4){w=1;memcpy(bytes,&w,4);goto probe_read_done;}
+  if(a==0x160030800ULL+0x168 && n==8){v=0x160220000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if(a==0x160220000ULL && n==8){v=0x160230000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if((mode==67||mode==68||mode>=69)&&a==0x160230050ULL&&n==8){
+   unsigned ap=slept<25?0:slept<(mode==67||mode>=69?30:31)?1:2;
+   w=ap==0||(mode>=69?equips:active_equips)?0x1234abcd:ap==1?0x4567abcd:0x80;memcpy(bytes,&w,4);
+   w=ap==0||(mode>=69?equips:active_equips)?0xB82D0DBA:ap==1?0xF8BB65BE:0x34596CE1;memcpy(bytes+4,&w,4);goto probe_read_done;
+  }
+  if((mode==67||mode==68||mode>=69)&&a==0x160220008ULL&&n==8){v=0x160240000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if((mode==67||mode==68||mode>=69)&&a==0x16023003cULL&&n==4){w=0x44e21c90;memcpy(bytes,&w,4);goto probe_read_done;}
+  if((mode==67||mode==68||mode>=69)&&a>=0x160240000ULL&&a<0x16024002cULL){
+   unsigned ap=slept<25?0:slept<(mode==67||mode>=69?30:31)?1:2;
+   uint32_t fields[11]={ap==0||(mode>=69?equips:active_equips)?0x1234abcd:0x4567abcd,0x44e21c90,0x44e21c90,ap==0||(mode>=69?equips:active_equips)?0xB82D0DBA:0xF8BB65BE};
+   unsigned off=a-0x160240000ULL;if(off+n>44)return 0;memcpy(bytes,(unsigned char*)fields+off,n);goto probe_read_done;
+  }
+  if(a==0x160230050ULL && n==8){w=0x33333333;memcpy(bytes,&w,4);w=0xB82D0DBA;memcpy(bytes+4,&w,4);goto probe_read_done;}
+  if(a==0x160050150ULL && n==8 && mode==59 && second){
+   w=(++probe_unstable_reads&1)?0x1234abcd:0x4321abcd;
+   memcpy(bytes,&w,4);w=0xB82D0DBA;memcpy(bytes+4,&w,4);goto probe_read_done;
+  }
+  if(a==0x160030400ULL+0x160 && mode==59 && second){w=2;memcpy(bytes,&w,4);goto probe_read_done;}
+ }
  if(mode>=38 && a==CTX&&n==8){v=(uint64_t)(slot_ptr(0)-17);memcpy(bytes,&v,8);}
  else if(mode>=38&&a==CTX+8&&n==8){v=THREAD;memcpy(bytes,&v,8);}
  else if(mode>=38&&a==THREAD+0x344&&n==1){bytes[0]=mode==42?1:2;}
@@ -91,9 +155,9 @@ static int MS ReadProcessMemory(void *proc,const void *ptr,void *out,uint64_t n,
  else if(r==0x007A0E80&&n==96){unsigned char sig[]={0x56,0x57,0x48,0x83,0xec,0x78,0x4c,0x89,0xc8,0x4c,0x8b,0x8c,0x24,0xb8,0x00,0x00,0x00,0x48,0x89,0xcf,0x48,0x8b,0x8c,0x24,0xb0,0x00,0x00,0x00,0x48,0x89,0xd6,0x48,0x8d,0x54,0x24,0x50,0xc4,0xc1,0x7c,0x10,0x01,0x4c,0x8d,0x4c,0x24,0x30,0xc5,0xfc,0x11,0x02,0xc5,0xfc,0x10,0x01,0x48,0x89,0x54,0x24,0x20,0x44,0x89,0xc2,0x48,0x89,0xf1,0x49,0x89,0xc0,0xc4,0xc1,0x7c,0x11,0x01,0xc5,0xf8,0x77,0xe8,0x2f,0x00,0x00,0x00,0x48,0x85,0xc0,0x48,0x8d,0x05,0x11,0xa8,0x34,0x0a,0x48,0x0f,0x45,0xc6,0x48};memcpy(bytes,sig,sizeof sig);if(mode==34||mode==46)bytes[0]^=1;}
  else if(r==0x019E4DD0&&n==40){unsigned char sig[]={0x56,0x57,0x48,0x83,0xec,0x28,0x48,0x89,0xce,0x48,0x8d,0x7c,0x24,0x20,0x48,0x89,0xf9,0x48,0x89,0xf2,0xe8,0x87,0x23,0x16,0xff,0x8a,0x56,0x0a,0x48,0x89,0xf9,0xe8,0xcc,0x2e,0xdb,0x00,0x90,0x48,0x83,0xc4};memcpy(bytes,sig,sizeof sig);if(mode==34||mode==46)bytes[0]^=1;}
  else if(r==0x019E4E60&&n==128){unsigned char sig[]={0x56,0x57,0x53,0x48,0x81,0xec,0x90,0x00,0x00,0x00,0x48,0x8b,0xb4,0x24,0xd8,0x00,0x00,0x00,0x48,0x8b,0x84,0x24,0xd0,0x00,0x00,0x00,0x4c,0x8d,0x54,0x24,0x70,0x4c,0x8d,0x5c,0x24,0x50,0xc5,0xfc,0x10,0x06,0xc4,0xc1,0x7c,0x11,0x02,0xc5,0xfc,0x10,0x00,0x48,0x8d,0x44,0x24,0x40,0xc4,0xc1,0x7c,0x11,0x03,0x48,0x8b,0x3a,0x48,0x89,0x38,0x8b,0x52,0x08,0x4c,0x89,0x4c,0x24,0x28,0x45,0x31,0xc9,0x4c,0x89,0x54,0x24,0x38,0x4c,0x89,0x5c,0x24,0x30,0x48,0xc7,0x44,0x24,0x20,0x00,0x00,0x00,0x00,0x89,0x50,0x08,0x48,0x89,0xc2,0xc5,0xf8,0x77,0xe8,0x53,0x36,0xd9,0x00,0x84,0xc0,0x75,0x1b,0x48,0x8b,0x56,0x08,0x48,0x85,0xd2,0x74,0x12,0x48,0x8b,0x0e,0x89,0xc3,0x48};memcpy(bytes,sig,sizeof sig);if(mode==34||mode==46)bytes[0]^=1;}
- else if(r==0x03DE1F10&&n==128){unsigned char sig[]={0x41,0x57,0x41,0x56,0x41,0x54,0x56,0x57,0x55,0x53,0x48,0x83,0xec,0x30,0x48,0x8b,0x41,0x08,0x48,0x89,0xce,0xe8,0xf6,0xe0,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x4c,0x89,0xcb,0x44,0x89,0xc5,0x49,0x89,0xd6,0x44,0x8b,0xb8,0x48,0x03,0x00,0x00,0x8b,0x05,0xe8,0x6b,0x02,0x03,0x48,0x8b,0x04,0xc1,0x80,0xb8,0x08,0x00,0x00,0x00,0x00,0x75,0x05,0xe8,0x3e,0x9a,0x7f,0x01,0xe8,0xa5,0xe0,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x48,0x8b,0x00,0x80,0xb8,0x48,0x0f,0x00,0x00,0x00,0x75,0x51,0xe8,0x90,0xe0,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x48,0x8b,0x00,0xc6,0x80,0x48,0x0f,0x00,0x00,0x01,0xe8,0x7d,0xe0,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x48,0x8b,0x0d,0xf2,0xf9,0xad,0x05,0x48,0x8b};memcpy(bytes,sig,sizeof sig);if(mode==35||mode==44)bytes[0]^=1;}
- else if(r==0x03DE1F90&&n==128){unsigned char sig[]={0x00,0x48,0x8d,0x90,0x30,0x0b,0x00,0x00,0x48,0x89,0xc8,0xf0,0x48,0x0f,0xb1,0x15,0xdc,0xf9,0xad,0x05,0x48,0x39,0xc1,0x75,0xd5,0xe8,0x52,0xe0,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x48,0x8b,0x00,0x48,0x89,0x88,0x40,0x0f,0x00,0x00,0xe8,0x3f,0xe0,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x48,0x8b,0xbc,0x24,0x90,0x00,0x00,0x00,0x48,0x8b,0x00,0x44,0x89,0xb8,0x38,0x0f,0x00,0x00,0x41,0x8b,0x16,0x85,0xd2,0x0f,0x88,0xc3,0x00,0x00,0x00,0xff,0x46,0x60,0x48,0x8b,0x46,0x48,0x48,0x83,0xc0,0x38,0x48,0x3b,0x46,0x58,0x72,0x01,0xcc,0x4c,0x8b,0xbe,0x90,0x00,0x00,0x00,0x41,0x89,0xec,0x48,0x89,0xda,0x49,0xc1,0xe4,0x03,0x4d,0x89,0xe0,0x4c,0x89,0xf9,0xe8,0x50,0xe5,0x15,0x02};memcpy(bytes,sig,sizeof sig);if(mode==35||mode==44)bytes[0]^=1;}
- else if(r==0x03DE2010&&n==128){unsigned char sig[]={0x4c,0x01,0xa6,0x90,0x00,0x00,0x00,0x48,0x89,0xf1,0x45,0x8b,0x06,0x49,0x8b,0x56,0x08,0xe8,0x6a,0x03,0x00,0x00,0x48,0x8b,0x46,0x48,0x48,0x8b,0x5e,0x50,0x48,0x89,0xf1,0x48,0x89,0x46,0x50,0xe8,0xc6,0xdf,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x4c,0x8b,0x30,0x4d,0x8b,0xa6,0x78,0x14,0x00,0x00,0x49,0x89,0xb6,0x78,0x14,0x00,0x00,0xe8,0xec,0x04,0x00,0x00,0x4d,0x89,0xa6,0x78,0x14,0x00,0x00,0x48,0x89,0x5e,0x50,0x48,0x8b,0x86,0x90,0x00,0x00,0x00,0x4c,0x29,0xf8,0x74,0x35,0x80,0x7e,0x10,0x02,0x75,0x2f,0x8b,0x94,0x24,0x98,0x00,0x00,0x00,0x48,0x89,0xc1,0x48,0xc1,0xf9,0x03,0x48,0x39,0xd1,0x4c,0x8d,0x04,0xd5,0x00,0x00,0x00,0x00,0x48,0x89,0xf9,0x4c,0x89,0xfa};memcpy(bytes,sig,sizeof sig);if(mode==35||mode==44)bytes[0]^=1;}
+ else if(r==0x03DE1F10&&n==128){unsigned char sig[]={0x41,0x57,0x41,0x56,0x41,0x54,0x56,0x57,0x55,0x53,0x48,0x83,0xec,0x30,0x48,0x8b,0x41,0x08,0x48,0x89,0xce,0xe8,0xf6,0xe0,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x4c,0x89,0xcb,0x44,0x89,0xc5,0x49,0x89,0xd6,0x44,0x8b,0xb8,0x48,0x03,0x00,0x00,0x8b,0x05,0xe8,0x6b,0x02,0x03,0x48,0x8b,0x04,0xc1,0x80,0xb8,0x08,0x00,0x00,0x00,0x00,0x75,0x05,0xe8,0x3e,0x9a,0x7f,0x01,0xe8,0xa5,0xe0,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x48,0x8b,0x00,0x80,0xb8,0x48,0x0f,0x00,0x00,0x00,0x75,0x51,0xe8,0x90,0xe0,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x48,0x8b,0x00,0xc6,0x80,0x48,0x0f,0x00,0x00,0x01,0xe8,0x7d,0xe0,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x48,0x8b,0x0d,0xf2,0xf9,0xad,0x05,0x48,0x8b};memcpy(bytes,sig,sizeof sig);if(mode==35||mode==44||(transient_run&&slept<late_start))bytes[0]^=1;}
+ else if(r==0x03DE1F90&&n==128){unsigned char sig[]={0x00,0x48,0x8d,0x90,0x30,0x0b,0x00,0x00,0x48,0x89,0xc8,0xf0,0x48,0x0f,0xb1,0x15,0xdc,0xf9,0xad,0x05,0x48,0x39,0xc1,0x75,0xd5,0xe8,0x52,0xe0,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x48,0x8b,0x00,0x48,0x89,0x88,0x40,0x0f,0x00,0x00,0xe8,0x3f,0xe0,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x48,0x8b,0xbc,0x24,0x90,0x00,0x00,0x00,0x48,0x8b,0x00,0x44,0x89,0xb8,0x38,0x0f,0x00,0x00,0x41,0x8b,0x16,0x85,0xd2,0x0f,0x88,0xc3,0x00,0x00,0x00,0xff,0x46,0x60,0x48,0x8b,0x46,0x48,0x48,0x83,0xc0,0x38,0x48,0x3b,0x46,0x58,0x72,0x01,0xcc,0x4c,0x8b,0xbe,0x90,0x00,0x00,0x00,0x41,0x89,0xec,0x48,0x89,0xda,0x49,0xc1,0xe4,0x03,0x4d,0x89,0xe0,0x4c,0x89,0xf9,0xe8,0x50,0xe5,0x15,0x02};memcpy(bytes,sig,sizeof sig);if(mode==35||mode==44||(transient_run&&slept<late_start))bytes[0]^=1;}
+ else if(r==0x03DE2010&&n==128){unsigned char sig[]={0x4c,0x01,0xa6,0x90,0x00,0x00,0x00,0x48,0x89,0xf1,0x45,0x8b,0x06,0x49,0x8b,0x56,0x08,0xe8,0x6a,0x03,0x00,0x00,0x48,0x8b,0x46,0x48,0x48,0x8b,0x5e,0x50,0x48,0x89,0xf1,0x48,0x89,0x46,0x50,0xe8,0xc6,0xdf,0x20,0xfc,0x0f,0x1f,0x40,0x00,0x4c,0x8b,0x30,0x4d,0x8b,0xa6,0x78,0x14,0x00,0x00,0x49,0x89,0xb6,0x78,0x14,0x00,0x00,0xe8,0xec,0x04,0x00,0x00,0x4d,0x89,0xa6,0x78,0x14,0x00,0x00,0x48,0x89,0x5e,0x50,0x48,0x8b,0x86,0x90,0x00,0x00,0x00,0x4c,0x29,0xf8,0x74,0x35,0x80,0x7e,0x10,0x02,0x75,0x2f,0x8b,0x94,0x24,0x98,0x00,0x00,0x00,0x48,0x89,0xc1,0x48,0xc1,0xf9,0x03,0x48,0x39,0xd1,0x4c,0x8d,0x04,0xd5,0x00,0x00,0x00,0x00,0x48,0x89,0xf9,0x4c,0x89,0xfa};memcpy(bytes,sig,sizeof sig);if(mode==35||mode==44||(transient_run&&slept<late_start))bytes[0]^=1;}
  else if(r==0x0AB56730&&n==8&&mode>=11&&mode!=28){v=0x1600e0000ULL;memcpy(bytes,&v,8);}
  else if((a==0x1600e0000ULL||a==0x1600e0030ULL)&&n==48){v=0x160100000ULL;memcpy(bytes+16,&v,8);w=8;memcpy(bytes+24,&w,4);v=0x1600f0000ULL;memcpy(bytes+32,&v,8);bytes[40]=1;}
  else if(a>=0x1600f0000ULL&&a<0x1600f0000ULL+8*208&&n==208){if(mode==32)return 0;unsigned group=(a-0x1600f0000ULL)/208;memset(bytes,0x80,16);if(group==7&&(mode==30||mode==33)){bytes[0]=77;w=mode==30?0x1234abcd:0x9999994d;memcpy(bytes+16,&w,4);w=1;memcpy(bytes+20,&w,4);}}
@@ -147,6 +211,7 @@ static int MS ReadProcessMemory(void *proc,const void *ptr,void *out,uint64_t n,
   memcpy(bytes,rec+off,n);
  }
  else return 0;
+ probe_read_done:
  assert(n<=sizeof bytes);memcpy(out,bytes,n);*got=n;return 1;
 }
 static void *resolve(const char *s){
@@ -158,7 +223,7 @@ static uint16_t u16(const unsigned char *p){uint16_t v;memcpy(&v,p,2);return v;}
 static uint32_t u32(const unsigned char *p){uint32_t v;memcpy(&v,p,4);return v;}
 static uint64_t u64(const unsigned char *p){uint64_t v;memcpy(&v,p,8);return v;}
 int main(int argc,char **argv){
- assert(argc==3||argc==4); mode=atoi(argv[2]);if(argc==4)late_start=atoi(argv[3]);setup();FILE *f=fopen(argv[1],"rb");assert(f);fseek(f,0,SEEK_END);long n=ftell(f);rewind(f);unsigned char *b=malloc(n);assert(fread(b,1,n,f)==n);fclose(f);
+ assert(argc==3||argc==4); mode=atoi(argv[2]);if(argc==4)late_start=atoi(argv[3]);if(mode==61){mode=47;transient_run=1;late_start=400;}setup();FILE *f=fopen(argv[1],"rb");assert(f);fseek(f,0,SEEK_END);long n=ftell(f);rewind(f);unsigned char *b=malloc(n);assert(fread(b,1,n,f)==n);fclose(f);
  unsigned char *p=b+u32(b+0x3c);assert(u32(p)==0x4550 && u16(p+4)==0x8664);
  unsigned char *o=p+24;assert(u16(o)==0x20b);
  unsigned size=u32(o+56);unsigned char *m=mmap(0,size,PROT_READ|PROT_WRITE|PROT_EXEC,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);assert(m!=MAP_FAILED);
@@ -171,8 +236,58 @@ int main(int argc,char **argv){
  for(;u64(lookup);lookup+=8,iat+=8){void *fn=resolve((char *)m+u64(lookup)+2);memcpy(iat,&fn,8);}
  }
  int (MS *entry)(void *,unsigned,void *)=(void *)(m+u32(o+16));
- assert(entry(m,1,0)==1); assert(pending&&opened==0&&closed==1);if(!setjmp(session_exit))pending(pending_arg); assert(opened==1&&closed==(session_stopped?1:2));assert(strstr(logfile,"AutoJacketRestore.log"));assert(strstr(logbuf,"VODKA 0.9.2"));fprintf(stderr,"%s\n",logbuf);if(mode==0){assert(strstr(logbuf,"MetaPed component slot: 12"));assert(strstr(logbuf,"PLAYER_OUTFIT_READ: OK"));assert(strstr(logbuf,"ARMOR_EQUIPPED: saved outer pieces=0001"));assert(strstr(logbuf,"ARMOR_REMOVED: restore candidates (NOT APPLIED)=0001"));assert(strstr(logbuf,"CDAB34120000000011040FFF"));}if(mode==1)assert(strstr(logbuf,"layout could not be decoded"));if(mode==2)assert(strstr(logbuf,"Game image not found")&&slept==30);if(mode==3){assert(strstr(logbuf,"Still waiting for stable player outfit")&&slept==700);assert(!strstr(logbuf,"BRIDGE_INSTALL: OK"));}if(late_start){assert(strstr(logbuf,"Still waiting for stable player outfit"));assert(strstr(logbuf,"PLAYER_OUTFIT_READ: OK"));}
- if(mode==4||mode==9||mode==10){assert(strstr(logbuf,"key_status=RECORD_MATCH"));assert(strstr(logbuf,"ARMOR_REMOVED: restore candidates (NOT APPLIED)=0001"));}if(mode==5){assert(strstr(logbuf,"key_status=NOT_FOUND"));assert(strstr(logbuf,"record_mask=07FF"));}if(mode==6)assert(strstr(logbuf,"key_status=AMBIGUOUS"));if(mode==7)assert(strstr(logbuf,"key_status=EXTENDED_CANDIDATE"));if(mode==8)assert(strstr(logbuf,"key_status=UNREADABLE"));if(mode>=11){if(mode==13||mode==15||mode==23||mode==29){assert(strstr(logbuf,"ITEM_DATABASE_LAYOUT_SIGNATURES: NOT VERIFIED"));assert(!strstr(logbuf,"ITEM_PACK_VALIDATION"));}else if(mode==14||mode==16){assert(!strstr(logbuf,"ITEM_PACK_VALIDATION"));}else if(mode==17){assert(strstr(logbuf,"result=PACK_NOT_FOUND"));}else if(mode==18){assert(strstr(logbuf,"result=PACK_MATCH_READ_ONLY"));assert(strstr(logbuf,"pack_owner=11111111 depth=01"));}else if(mode==19){assert(strstr(logbuf,"result=RECORD_ID_MISMATCH"));}else if(mode==20){assert(strstr(logbuf,"result=UNREADABLE_OR_UNSUPPORTED"));}else if(mode==22){assert(strstr(logbuf,"result=ITEM_NOT_FOUND"));}else {assert(strstr(logbuf,"result=PACK_MATCH_READ_ONLY"));}assert(strstr(logbuf,"key_status=NOT_FOUND"));assert(strstr(logbuf,"ARMOR_REMOVED: restore candidates (NOT APPLIED)=0001"));if(mode==13){assert(strstr(logbuf,"BODY_LAYOUT_SIGNATURES: NOT VERIFIED"));assert(!strstr(logbuf,"BODY_MATCHED_KEY_CANDIDATE"));}else if(mode==14){assert(strstr(logbuf,"BODY_LAYOUT_SIGNATURES: MATCH"));assert(!strstr(logbuf,"BODY_MATCHED_KEY_CANDIDATE"));}else{assert(strstr(logbuf,"BODY_LAYOUT_SIGNATURES: MATCH"));assert(strstr(logbuf,(mode==12||mode==55)?"PLAYER_BODY_FIELD=12345678 gender=1":"PLAYER_BODY_FIELD=F6A70676 gender=0"));assert(strstr(logbuf,(mode==12||mode==55)?"BODY_MATCHED_KEY_CANDIDATE=CDAB3412901CE24411040FFF":"BODY_MATCHED_KEY_CANDIDATE=CDAB3412901CE24401040FFF"));}}if(mode==11||mode==12||mode==18||mode==21||mode==33){assert(strstr(logbuf,"RESTORE_PREFLIGHT: READY_READ_ONLY"));assert(strstr(logbuf,"result=NOT_LISTED_READ_ONLY"));}if(mode==28||mode==31||mode==32){assert(strstr(logbuf,"RESTORE_PREFLIGHT: EXCLUSION_UNVERIFIED"));assert(!strstr(logbuf,"READY_READ_ONLY"));}if(mode==30){assert(strstr(logbuf,"RESTORE_PREFLIGHT: ITEM_EXCLUDED"));assert(!strstr(logbuf,"READY_READ_ONLY"));}if(mode==24)assert(strstr(logbuf,"RESTORE_PREFLIGHT: ALREADY_WORN"));if(mode==25)assert(strstr(logbuf,"RESTORE_PREFLIGHT: OTHER_OUTER_PIECE"));if(mode==26)assert(strstr(logbuf,"RESTORE_PREFLIGHT: SAVED_PACK_NOT_CONFIRMED"));if(mode==27)assert(strstr(logbuf,"RESTORE_PREFLIGHT: IDENTITY_OR_KEY_UNVERIFIED"));if(mode==29)assert(!strstr(logbuf,"READY_READ_ONLY"));if(mode>=38){
+ assert(entry(m,1,0)==1); assert(pending&&opened==0&&closed==1);if(!setjmp(session_exit))pending(pending_arg); assert(opened==1&&closed==(session_stopped?1:2));assert(strstr(logfile,"AutoJacketRestore.log"));assert(strstr(logbuf,"VODKA 0.9.2"));fprintf(stderr,"%s\n",logbuf);
+ if(mode>=57){
+  assert(session_stopped && !requests);
+  if(mode>=69){
+   assert(!strstr(logbuf,"PARTNER_PROBE: PREVIOUS_PLAYER_CANDIDATE"));
+   if(mode==69||mode==70){
+    assert(builds==1&&equips==1);
+    assert(strstr(logbuf,"PARTNER_AUTO: IDENTIFIED ped=0000000160000100"));
+    assert(strstr(logbuf,"PARTNER_RESTORE: VERIFIED_WORN"));
+   }else if(mode==73){
+    assert(!builds&&!equips);
+    assert(strstr(logbuf,"PARTNER_AUTO: IDENTIFIED"));
+    assert(strstr(logbuf,"ENGINE_KEY_TEST: PLAYER_CHANGED"));
+   }else{
+    assert(!builds&&!equips);
+    assert(!strstr(logbuf,"PARTNER_AUTO: IDENTIFIED"));
+   }
+   puts("Automatic protagonist scenario passed.");return 0;
+  }
+  assert(strstr(logbuf,"PARTNER_PROBE: PREVIOUS_PLAYER_CANDIDATE"));
+  if(mode==57||mode==60||mode==66){
+   assert(builds==1&&equips==1);
+   assert(strstr(logbuf,"PARTNER_PROBE: CANDIDATE_READABLE armor=0000 jackets=0001"));
+   assert(strstr(logbuf,"PARTNER_PROBE: CANDIDATE_OUTFIT_CHANGED armor=0001 jackets=0000"));
+   assert(strstr(logbuf,"PARTNER_PROBE: CANDIDATE_OUTFIT_CHANGED armor=0000 jackets=0000"));
+   assert(strstr(logbuf,"PARTNER_RESTORE: VERIFIED_WORN"));
+   if(mode==60)assert(strstr(logbuf,"PARTNER_PROBE: PREVIOUS_PLAYER_CANDIDATE ped=0000000160200000"));
+   if(mode==66)assert(strstr(logbuf,"ENGINE_KEY_TEST: MATCH CDAB3412901CE24411040FFF"));
+  }else if(mode==58||mode==59){
+   assert(!builds&&!equips);
+   assert(strstr(logbuf,"PARTNER_PROBE: CANDIDATE_LOST"));
+   assert(!strstr(logbuf,"PARTNER_PROBE: CANDIDATE_READABLE"));
+  }else if(mode==62||mode==63){
+   assert(!builds&&!equips);
+   assert(strstr(logbuf,"ENGINE_KEY_TEST: PLAYER_CHANGED"));
+  }else if(mode==64){
+   assert(builds==1&&!equips);
+   assert(strstr(logbuf,"RESTORE: PLAYER_OR_OUTFIT_CHANGED_OR_PROXY_MISSING"));
+  }else if(mode==67||mode==68){
+   assert(builds==2&&equips==2&&active_equips==1&&partner_equips==1);
+   assert(strstr(logbuf,"PARTNER_RESTORE: VERIFIED_WORN"));
+   assert(strstr(logbuf,"\nRESTORE: VERIFIED_WORN"));
+   if(mode==68)assert(strstr(logbuf,"RESTORE: WAITING_FOR_PARTNER_JOB"));
+  }else if(mode==65){
+   assert(!builds&&!equips);
+   assert(strstr(logbuf,"PARTNER_ARMOR_REMOVED: saved outer pieces=0000"));
+  }
+  printf("Partner scenario %u passed.\n",mode);return 0;
+ }
+ if(transient_run){assert(strstr(logbuf,"BRIDGE_DIAGNOSTIC: ORIGINAL_SIGNATURES_RECOVERED"));assert(strstr(logbuf,"RESTORE: VERIFIED_WORN"));}
+ if(mode==0){assert(strstr(logbuf,"MetaPed component slot: 12"));assert(strstr(logbuf,"PLAYER_OUTFIT_READ: OK"));assert(strstr(logbuf,"ARMOR_EQUIPPED: saved outer pieces=0001"));assert(strstr(logbuf,"ARMOR_REMOVED: restore candidates (NOT APPLIED)=0001"));assert(strstr(logbuf,"CDAB34120000000011040FFF"));}if(mode==1)assert(strstr(logbuf,"layout could not be decoded"));if(mode==2)assert(strstr(logbuf,"Game image not found")&&slept==30);if(mode==3){assert(strstr(logbuf,"Still waiting for stable player outfit")&&slept==700);assert(!strstr(logbuf,"BRIDGE_INSTALL: OK"));}if(late_start){assert(strstr(logbuf,"Still waiting for stable player outfit"));assert(strstr(logbuf,"PLAYER_OUTFIT_READ: OK"));}
+ if(mode==4||mode==9||mode==10){assert(strstr(logbuf,"key_status=RECORD_MATCH"));assert(strstr(logbuf,"ARMOR_REMOVED: restore candidates (NOT APPLIED)=0001"));}if(mode==5){assert(strstr(logbuf,"key_status=NOT_FOUND"));assert(strstr(logbuf,"record_mask=07FF"));}if(mode==6)assert(strstr(logbuf,"key_status=AMBIGUOUS"));if(mode==7)assert(strstr(logbuf,"key_status=EXTENDED_CANDIDATE"));if(mode==8)assert(strstr(logbuf,"key_status=UNREADABLE"));if(mode>=11){if(mode==13||mode==15||mode==23||mode==29){assert(strstr(logbuf,"ITEM_DATABASE_LAYOUT_SIGNATURES: NOT VERIFIED"));assert(!strstr(logbuf,"ITEM_PACK_VALIDATION"));}else if(mode==14||mode==16){assert(!strstr(logbuf,"ITEM_PACK_VALIDATION"));}else if(mode==17){assert(strstr(logbuf,"result=PACK_NOT_FOUND"));}else if(mode==18){assert(strstr(logbuf,"result=PACK_MATCH_READ_ONLY"));assert(strstr(logbuf,"pack_owner=11111111 depth=01"));}else if(mode==19){assert(strstr(logbuf,"result=RECORD_ID_MISMATCH"));}else if(mode==20){assert(strstr(logbuf,"result=UNREADABLE_OR_UNSUPPORTED"));}else if(mode==22){assert(strstr(logbuf,"result=ITEM_NOT_FOUND"));}else {assert(strstr(logbuf,"result=PACK_MATCH_READ_ONLY"));}assert(strstr(logbuf,"key_status=NOT_FOUND"));assert(strstr(logbuf,"ARMOR_REMOVED: restore candidates (NOT APPLIED)=0001"));if(mode==13){assert(strstr(logbuf,"BODY_LAYOUT_SIGNATURES: NOT VERIFIED"));assert(!strstr(logbuf,"BODY_MATCHED_KEY_CANDIDATE"));}else if(mode==14){assert(strstr(logbuf,"BODY_LAYOUT_SIGNATURES: MATCH"));assert(!strstr(logbuf,"BODY_MATCHED_KEY_CANDIDATE"));}else{assert(strstr(logbuf,"BODY_LAYOUT_SIGNATURES: MATCH"));assert(strstr(logbuf,(mode==12||mode==55)?"PLAYER_BODY_FIELD=12345678 gender=1":"PLAYER_BODY_FIELD=F6A70676 gender=0"));assert(strstr(logbuf,(mode==12||mode==55)?"BODY_MATCHED_KEY_CANDIDATE=CDAB3412901CE24411040FFF":"BODY_MATCHED_KEY_CANDIDATE=CDAB3412901CE24401040FFF"));}}if(mode==11||mode==12||mode==18||mode==21||mode==33){assert(strstr(logbuf,"RESTORE_PREFLIGHT: READY_READ_ONLY"));assert(strstr(logbuf,"result=NOT_LISTED_READ_ONLY"));}if(mode==28||mode==31||mode==32){assert(strstr(logbuf,"RESTORE_PREFLIGHT: EXCLUSION_UNVERIFIED"));assert(!strstr(logbuf,"READY_READ_ONLY"));}if(mode==30){assert(strstr(logbuf,"RESTORE_PREFLIGHT: ITEM_EXCLUDED"));assert(!strstr(logbuf,"READY_READ_ONLY"));}if(mode==24)assert(strstr(logbuf,"RESTORE_PREFLIGHT: ALREADY_WORN"));if(mode==25)assert(strstr(logbuf,"RESTORE_PREFLIGHT: OTHER_OUTER_PIECE"));if(mode==26)assert(strstr(logbuf,"RESTORE_PREFLIGHT: SAVED_PACK_NOT_CONFIRMED"));if(mode==27)assert(strstr(logbuf,"RESTORE_PREFLIGHT: IDENTITY_OR_KEY_UNVERIFIED"));if(mode==29)assert(!strstr(logbuf,"READY_READ_ONLY"));if(mode==35||mode==44){assert(strstr(logbuf,"ORIGINAL_SIGNATURES_STILL_MISMATCH"));assert(strstr(logbuf,"Run actual +00"));assert(!strstr(logbuf,"BRIDGE_INSTALL: OK"));}if(mode>=38){
  if(mode==38||mode==41||mode==42||mode==43||mode>=45){
  assert(strstr(logbuf,"BRIDGE_INSTALL: OK"));assert(strstr(logbuf,"BRIDGE_CALLBACK: OK"));assert(calls>0);
  assert(strstr(logbuf,(mode==38||mode>=45)?"ENGINE_KEY_TEST: MATCH":mode==41?"ENGINE_KEY_TEST: REJECTED_OR_MISMATCH":mode==42?"ENGINE_KEY_TEST: TIMEOUT_NO_ACTIVE_CONTEXT":"ENGINE_KEY_TEST: PLAYER_CHANGED"));
