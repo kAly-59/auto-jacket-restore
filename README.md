@@ -11,7 +11,7 @@ A small quality-of-life mod for GTA VI that remembers your jacket when you equip
 
 ![Lucia equips body armor and her original jacket returns when it is removed](media/lucia-demo.gif)
 
-*Real gameplay recorded by the mod owner, showing one complete restoration with Lucia.*
+*Gameplay demonstration I recorded with Lucia: the jacket returns automatically after removing body armor.*
 
 [Watch the MP4 (HD)](media/lucia-demo.mp4)
 
@@ -29,9 +29,9 @@ Jason screenshots: [Jacket](screenshots/jason-jacket-1.webp) · [Body armor](scr
 
 | Target | Status |
 | --- | --- |
-| VODKA 0.9.2 | Targeted. The owner confirmed successful in-game restoration with the final code (test label 1.0.1); the release differs only in its displayed version and PE checksum. The log does not independently identify the loader. |
-| VODKA Continued 1.1.0 Stable | Targeted. Live validation pending. |
-| Jason and Lucia | Both clothing paths pass simulated restoration and switching tests. Jason is illustrated in the owner’s screenshots; a complete restoration with Lucia is visible in the owner’s gameplay recording. |
+| VODKA Continued 1.1.0 Stable | **Tested in-game.** I used this loader for all of my latest tests. The tested 1.0.1 development build differs from the release only in its displayed version and PE checksum. |
+| VODKA 0.9.2 | Targeted; separate in-game validation of the final code on this loader has not been established. |
+| Jason and Lucia | Both clothing paths pass simulated restoration and switching tests. I recorded a complete restoration with Lucia and included screenshots of Jason with his jacket and body armor. |
 | Other game builds or loaders | Unsupported until verified. |
 
 AJR checks the game image and expected code signatures before installing its hooks. If the required layout differs, restoration is disabled. A matching signature is necessary to operate safely and does not guarantee compatibility with every loader or mod combination.
