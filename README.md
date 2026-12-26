@@ -30,7 +30,7 @@ Jason screenshots: [Jacket](screenshots/jason-jacket-1.webp) · [Body armor](scr
 | Target | Status |
 | --- | --- |
 | VODKA Continued 1.1.0 Stable | **Tested in-game.** I used this loader for all of my latest tests. The tested 1.0.1 development build differs from the release only in its displayed version and PE checksum. |
-| VODKA 0.9.2 | Targeted; separate in-game validation of the final code on this loader has not been established. |
+| VODKA 0.9.2 | **Tested in-game.** I used this loader during the initial development and testing phase. |
 | Jason and Lucia | Both clothing paths pass simulated restoration and switching tests. I recorded a complete restoration with Lucia and included screenshots of Jason with his jacket and body armor. |
 | Other game builds or loaders | Unsupported until verified. |
 
