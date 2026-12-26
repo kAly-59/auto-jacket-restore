@@ -8,7 +8,7 @@
 - Keep the 0.5.2 restoration engine, memory checks, buffers and hooks unchanged.
 - Single standalone Windows x64 DLL; no VISE dependency or configuration file.
 - 58 simulated scenarios, including delayed player initialization and both clothing variants.
-- The owner confirmed five in-game restorations with the final code under its temporary 1.0.1 test label. The release binary differs only in the displayed version and PE checksum.
+- I tested VODKA 0.9.2 during development and confirmed five in-game restorations on VODKA Continued 1.1.0 Stable with the final code under its temporary 1.0.1 test label. The release binary differs only in the displayed version and PE checksum.
 
 ## 0.5.2
 
