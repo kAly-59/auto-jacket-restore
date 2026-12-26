@@ -1,4 +1,4 @@
-/* Auto Jacket Restore 1.1.0: guarded jacket restoration for both protagonists. */
+/* Auto Jacket Restore 1.1.1: guarded jacket restoration for both protagonists. */
 typedef unsigned long long U64; typedef unsigned int U32; typedef unsigned short U16; typedef unsigned char U8; typedef void *H; typedef int BOOL; typedef U64 SIZE;
 #define MS __attribute__((ms_abi))
 extern U32 MS GetModuleFileNameW(H,U16*,U32);
@@ -69,7 +69,27 @@ static const U8 resident_sig[]={0x56,0x57,0x48,0x83,0xec,0x28,0x48,0x89,0xce,0x4
 static const U8 equip_sig[]={0x56,0x57,0x53,0x48,0x81,0xec,0x90,0x00,0x00,0x00,0x48,0x8b,0xb4,0x24,0xd8,0x00,0x00,0x00,0x48,0x8b,0x84,0x24,0xd0,0x00,0x00,0x00,0x4c,0x8d,0x54,0x24,0x70,0x4c,0x8d,0x5c,0x24,0x50,0xc5,0xfc,0x10,0x06,0xc4,0xc1,0x7c,0x11,0x02,0xc5,0xfc,0x10,0x00,0x48,0x8d,0x44,0x24,0x40,0xc4,0xc1,0x7c,0x11,0x03,0x48,0x8b,0x3a,0x48,0x89,0x38,0x8b,0x52,0x08,0x4c,0x89,0x4c,0x24,0x28,0x45,0x31,0xc9,0x4c,0x89,0x54,0x24,0x38,0x4c,0x89,0x5c,0x24,0x30,0x48,0xc7,0x44,0x24,0x20,0x00,0x00,0x00,0x00,0x89,0x50,0x08,0x48,0x89,0xc2,0xc5,0xf8,0x77,0xe8,0x53,0x36,0xd9,0x00,0x84,0xc0,0x75,0x1b,0x48,0x8b,0x56,0x08,0x48,0x85,0xd2,0x74,0x12,0x48,0x8b,0x0e,0x89,0xc3,0x48};
 static const U8 request_tail[]={0x8B,0x08,0x48,0x89,0x0F,0x8B,0x40,0x08,0x89,0x47,0x08,0x48,0x83,0xC4,0x78,0x5F};
 static const U8 equip_tail[]={0x85,0xC9,0x74,0x04,0xFF,0xD2,0xEB,0x02,0xFF,0xD2,0x89,0xD8,0x48,0x81,0xC4,0x90,0x00,0x00,0x00,0x5B,0x5F,0x5E,0xC3,0xCC};
-static int run_layout_ok,resident_layout_ok,restore_layout_ok;
+/* Darner runtime observed 2026-12-26: exactly seven 9-byte TLS
+   accesses replace the VODKA helper calls. All other bytes must match.
+   No wildcards or mixing of the two complete profiles. */
+static int darner_run_matches(H f,U64 game){
+ static const U8 offsets[3][4]={{0x15,0x46,0x5b,0x6e},{0x19,0x2c,0xff,0xff},{0x25,0xff,0xff,0xff}};
+ static const U8 tls[9]={0x65,0x48,0x8b,0x04,0x25,0x58,0x00,0x00,0x00};
+ const U8 *original[3]={run_sig0,run_sig1,run_sig2};
+ int valid=1;
+ for(U32 i=0;i<3;i++){
+  U8 expected[128];
+  for(U32 j=0;j<128;j++)expected[j]=original[i][j];
+  for(U32 j=0;j<4&&offsets[i][j]!=0xff;j++){
+   U32 off=offsets[i][j];
+   for(U32 k=0;k<9;k++)expected[off+k]=tls[k];
+   if(i==0&&j==0)expected[off+3]=0x0c;
+  }
+  if(!check(f,game,0x03DE1F10+128*i,expected,sizeof expected,"Darner Run"))valid=0;
+ }
+ return valid;
+}
+static int run_layout_ok,resident_layout_ok,restore_layout_ok,run_darner;
 static void dispatch_evidence(H f,U64 game){
  int a=check(f,game,0x03DE1F10,run_sig0,sizeof run_sig0,"Script context Run +00");
  int b=check(f,game,0x03DE1F90,run_sig1,sizeof run_sig1,"Script context Run +80");
@@ -80,7 +100,9 @@ static void dispatch_evidence(H f,U64 game){
  int e=check(f,game,0x019E4E60,equip_sig,sizeof equip_sig,"DirectEquipItem");
  int et=check(f,game,0x019E4EE0,equip_tail,sizeof equip_tail,"Equip tail");
  restore_layout_ok=resident_layout_ok&&r&&rt&&e&&et;
- run_layout_ok=a&&b&&c;logtext(f,run_layout_ok?"DISPATCH_SIGNATURES: MATCH\r\n":"DISPATCH_SIGNATURES: NOT VERIFIED\r\n");
+ run_layout_ok=a&&b&&c;
+ if(!run_layout_ok){run_darner=darner_run_matches(f,game);run_layout_ok=run_darner;if(run_darner)logtext(f,"DISPATCH_PROFILE: DARNER_TLS\r\n");}
+ logtext(f,run_layout_ok?"DISPATCH_SIGNATURES: MATCH\r\n":"DISPATCH_SIGNATURES: NOT VERIFIED\r\n");
 }
 /* Verified worker prefix from the user's v0.2.0 log. */
 static const U8 player_sig[]={0xC5,0xF8,0x57,0xC0,0x48,0x89,0xCA,0xC5,0xF8,0x11,0x01,0x48,0x8B,0x0D,0xE6,0x44,0x9E,0x05,0x48,0x85,0xC9,0x74,0x0B,0x41,0xB8,2,0,0,0,0xE9,0xBE,0x3B,0x13,0xFB};
@@ -373,13 +395,15 @@ static void remove_bridge(H f){
 /* Re-read exact known signatures after the game has a stable outfit.
    Never accept changed code based on a partial match. */
 static void recheck_run_at_ready(H f){
- if(run_layout_ok) return;
+ if(run_layout_ok&&!run_darner) return;
  logtext(f,"BRIDGE_DIAGNOSTIC: rechecking after player initialization\r\n");
  int a=check(f,game_base,0x03DE1F10,run_sig0,sizeof run_sig0,"Run ready +00");
  int b=check(f,game_base,0x03DE1F90,run_sig1,sizeof run_sig1,"Run ready +80");
  int c=check(f,game_base,0x03DE2010,run_sig2,sizeof run_sig2,"Run ready +100");
- run_layout_ok=a&&b&&c;
+ run_layout_ok=a&&b&&c;run_darner=0;
  if(run_layout_ok){logtext(f,"BRIDGE_DIAGNOSTIC: ORIGINAL_SIGNATURES_RECOVERED\r\n");return;}
+ run_darner=darner_run_matches(f,game_base);run_layout_ok=run_darner;
+ if(run_darner){logtext(f,"BRIDGE_DIAGNOSTIC: DARNER_SIGNATURES_VERIFIED\r\n");return;}
  logtext(f,"BRIDGE_DIAGNOSTIC: ORIGINAL_SIGNATURES_STILL_MISMATCH (no hook)\r\n");
  if(!a)dump(f,game_base,0x03DE1F10,sizeof run_sig0,"Run actual +00");
  if(!b)dump(f,game_base,0x03DE1F90,sizeof run_sig1,"Run actual +80");
@@ -643,7 +667,7 @@ static void partner_restore_tick(H f,U64 game,int slot,const struct Outfit*activ
  partner_previous_armor=now;
 }
 static U32 MS worker(H self){H pinned=0;if(!GetModuleHandleExW(5,(const U16*)(U64)worker,&pinned))return 0;U32 n=GetModuleFileNameW(self,path,2048),start=0;if(!n||n>=2048)return 0;for(U32 i=0;i<n;i++)if(path[i]=='\\'||path[i]=='/')start=i+1;if(start+sizeof(logname)/2>2048)return 0;for(U32 i=0;i<sizeof(logname)/2;i++)path[start+i]=logname[i];H f=CreateFileW(path,0x40000000,1,0,2,0x80,0);if(f==(H)-1)return 0;
- logtext(f,"Auto Jacket Restore v1.1.0 - automatic protagonist detection (x64)\r\nTarget: VODKA 0.9.2\r\nGame hooks: 4 verified vtable slots only; Game writes: guarded single-piece equip\r\nWaiting for game image...\r\n");U64 game=0;for(U32 i=0;i<30;i++){game=find_image();if(game)break;Sleep(2000);}if(!game){logtext(f,"Game image not found.\r\n");goto end;}
+ logtext(f,"Auto Jacket Restore v1.1.1 (multi-port) - automatic protagonist detection (x64)\r\nTargets: VODKA 0.9.2 / VODKA Continued / Darner (auto profile)\r\nGame hooks: 4 verified vtable slots only; Game writes: guarded single-piece equip\r\nWaiting for game image...\r\n");U64 game=0;for(U32 i=0;i<30;i++){game=find_image();if(game)break;Sleep(2000);}if(!game){logtext(f,"Game image not found.\r\n");goto end;}
  if(!check(f,game,0x05172940,player_sig,sizeof player_sig,"Player worker")||!check(f,game,0x00FE83B0,meta,sizeof meta,"MetaPed resolver"))goto end;
  int slot=get_slot(game);if(slot<0){logtext(f,"MetaPed layout could not be decoded.\r\n");dump(f,game,0x00FE83B0,96,"MetaPed getter bytes");goto end;}logtext(f,"MetaPed component slot: ");hex(f,slot,2);logtext(f,"\r\n");game_base=game;metaped_slot=slot;equip_fingerprints(f,game);dispatch_evidence(f,game);logtext(f,"Waiting for active player (session-long)...\r\n");
  /* Keep the 0.5.2 snapshot and equality checks intact. A menu or slow
