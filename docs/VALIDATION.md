@@ -2,9 +2,9 @@
 
 ## Live evidence
 
-The owner confirmed that the final code works in game, using the temporary 1.0.1 test label. The log provided on 2026-12-26 contains five `RESTORE: VERIFIED_WORN` lines, five player-change resets, successful bridge installation, and successful outfit initialization. Three screenshots illustrate Jason wearing a jacket and body armor. A separate owner-provided gameplay recording shows Lucia wearing a jacket, equipping body armor, removing it, and wearing the original jacket again around 9 seconds. The README demo is a shortened, silent excerpt of that recording, in chronological order with no rearranged frames. The clip does not identify the loader version or exact DLL build.
+I ran all of my latest in-game validation sessions on **VODKA Continued 1.1.0 Stable**, including successful restoration with the final code under its temporary 1.0.1 test label. My log from 2026-12-26 contains five `RESTORE: VERIFIED_WORN` lines, five player-change resets, successful bridge installation, and successful outfit initialization. I took three screenshots of Jason wearing a jacket and body armor. My gameplay recording shows Lucia wearing a jacket, equipping body armor, removing it, and wearing the original jacket again around 9 seconds. The README demo is a shortened, silent excerpt of that recording, in chronological order with no rearranged frames. The clip does not identify the loader version or exact DLL build.
 
-The body field is reported as gender 0 throughout. The supplied log includes a hardcoded VODKA 0.9.2 target string and does not independently identify the loader in use. VODKA Continued 1.1.0 Stable remains a target pending separate confirmation.
+The body field is reported as gender 0 throughout. My log includes a hardcoded VODKA 0.9.2 target string, not runtime detection of the loader. I used VODKA Continued 1.1.0 Stable for these tests. Separate live validation of the final code on VODKA 0.9.2 has not been established.
 
 The final 1.0.0 DLL was compared byte for byte with the tested 1.0.1 DLL. Exactly two bytes differ (the final character of the version string and one PE checksum byte). All executable code and data besides that string are identical. The previous unsuccessful 1.0.0 candidate is superseded.
 
@@ -16,8 +16,9 @@ The mocks cannot prove live loader compatibility, engine argument semantics, mod
 
 ## Additional live validation
 
-- [ ] VODKA 0.9.2 and VODKA Continued 1.1.0 Stable separately.
-- [ ] Repeat live validation with two different jackets on each character (one complete Lucia cycle is already shown in the owner’s recording).
+- [x] VODKA Continued 1.1.0 Stable: latest in-game tests completed.
+- [ ] VODKA 0.9.2: separate in-game validation of final code.
+- [ ] Repeat live validation with two different jackets on each character (one complete Lucia cycle is already shown in my recording).
 - [ ] Switch characters while armored and unarmored.
 - [ ] Long sessions, save reloads, missions, coexistence with other clothing mods.
 - [ ] Compare CPU and frame pacing with and without AJR.
