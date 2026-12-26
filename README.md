@@ -1,11 +1,11 @@
 # Auto Jacket Restore (AJR)
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Version](https://img.shields.io/badge/version-1.1.0-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-555)
 ![Dependencies](https://img.shields.io/badge/VISE-not%20required-success)
-![Tests](https://img.shields.io/badge/mock%20tests-58%2F58-success)
+![Tests](https://img.shields.io/badge/mock%20tests-76%2F76-success)
 
-A small quality-of-life mod for GTA VI that remembers your jacket when you equip body armor and automatically restores it when you remove the armor.
+A small quality-of-life mod for GTA VI that remembers your jacket when you equip body armor and automatically restores it when you remove the armor. Works for both Jason and Lucia, including your companion when you are together.
 
 ## See it in action
 
@@ -23,7 +23,8 @@ https://github.com/user-attachments/assets/0f67fbe7-f03a-4b77-88e5-0c138b65a7c0
 ## Features
 
 - Automatic restoration of a previously worn jacket.
-- Support for masculine and feminine clothing data, including player changes.
+- Automatic companion identification and independent restoration for Jason and Lucia, without switching characters.
+- Handles both characters removing armor at the same time.
 - Session-long monitoring with a 500 ms polling interval.
 - Guarded restoration through the game's script context, with engine and outfit validation.
 - Single DLL installation. No VISE, additional mod dependency, or configuration file.
@@ -32,9 +33,10 @@ https://github.com/user-attachments/assets/0f67fbe7-f03a-4b77-88e5-0c138b65a7c0
 
 | Target | Status |
 | --- | --- |
-| VODKA Continued 1.1.1 Stable | **Tested in-game** |
-| VODKA 0.9.2 | **Tested in-game** |
-| Jason and Lucia | Supported |
+| VODKA Continued 1.1.1 Stable | **Tested in-game — v1.1.0** |
+| VODKA Continued 1.1.0 Stable | **Tested in-game — v1.0.0** |
+| VODKA 0.9.2 | **Tested in-game — v1.0.0** |
+| Jason and Lucia | Both supported, including companion restoration |
 | Other game builds or loaders | Not yet verified |
 
 Using a different loader or game build? If AJR works for you or you would like support for a specific version, please let me know by [opening an issue](https://github.com/kAly-59/auto-jacket-restore/issues).
@@ -54,13 +56,13 @@ This is my test setup, not a minimum requirement. AMD GPUs have not yet been tes
 3. Remove any older AJR DLL from the loader's `mods` directory and place the new DLL there.
 4. Start the game normally.
 
-Equip armor while wearing a jacket, then remove the armor. AJR will attempt to restore the previous jacket. You do not need to press a key.
+Equip armor while wearing a jacket, then remove the armor. AJR will attempt to restore the previous jacket. You do not need to press a key or switch characters when both protagonists are automatically recognized.
 
 To uninstall, close the game and delete the DLL from `mods`. A full restart is required when replacing or removing the mod.
 
 ## Behavior and limitations
 
-AJR restores one eligible outer clothing piece at a time. If another jacket is already present, the player or outfit has changed, the clothing record is ambiguous, or the game rejects the operation, AJR skips the restore. A brief transition can take several seconds if the clothing asset needs to load. Outfits with multiple outer pieces may be skipped. Very fast clothing transitions may occur between polling samples.
+AJR restores one eligible outer clothing piece per character. Companion detection uses validated model identities and skips ambiguous candidates. An explicit switch can reacquire an otherwise unrecognized companion. If another jacket is already present, the player or outfit has changed, the clothing record is ambiguous, or the game rejects the operation, AJR skips the restore. A brief transition can take several seconds if the clothing asset needs to load. Outfits with multiple outer pieces may be skipped. Very fast clothing transitions may occur between polling samples.
 
 A log named `AutoJacketRestore.log` is written next to the DLL. If reporting an issue, include the loader version, affected character, steps to reproduce, and the log. Review the log before sharing it.
 
