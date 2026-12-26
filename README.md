@@ -1,9 +1,9 @@
 # Auto Jacket Restore (AJR)
 
-![Version](https://img.shields.io/badge/version-1.1.0-blue)
+![Version](https://img.shields.io/badge/version-1.1.1-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-555)
 ![Dependencies](https://img.shields.io/badge/VISE-not%20required-success)
-![Tests](https://img.shields.io/badge/mock%20tests-76%2F76-success)
+![Tests](https://img.shields.io/badge/mock%20tests-88%2F88-success)
 
 A small quality-of-life mod for GTA VI that remembers your jacket when you equip body armor and automatically restores it when you remove the armor. Works for both Jason and Lucia, including your companion when you are together.
 
@@ -34,6 +34,7 @@ https://github.com/user-attachments/assets/0f67fbe7-f03a-4b77-88e5-0c138b65a7c0
 | Target | Status |
 | --- | --- |
 | VODKA Continued 1.1.1 | Tested in-game  |
+| Darner | Tested in-game |
 | Other game builds or loaders | Not yet verified |
 
 Using a different loader or game build? If AJR works for you or you would like support for a specific version, please let me know by [opening an issue](https://github.com/kAly-59/auto-jacket-restore/issues).

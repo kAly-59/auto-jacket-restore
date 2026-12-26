@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 — Darner compatibility
+
+- Added Darner support through automatic runtime signature recognition, using the same standalone DLL.
+- Kept the existing VODKA restoration logic and all safety checks.
+- Tested in-game on Darner and VODKA Continued 1.1.1 with both protagonists and companion restoration.
+- 88 automated test scenarios passing.
+
 ## 1.1.0 — Companion support
 
 - Added automatic companion detection and independent restoration for Jason and Lucia.
