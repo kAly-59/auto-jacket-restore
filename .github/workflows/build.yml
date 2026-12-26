@@ -11,7 +11,7 @@ jobs:
     container: debian:13
     steps:
       - name: Install build tools
-        run: apt-get update && apt-get install -y --no-install-recommends gcc binutils make python3 git ca-certificates
+        run: apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev binutils make python3 git ca-certificates
       - uses: actions/checkout@v4
       - name: Build and test
         run: make test
