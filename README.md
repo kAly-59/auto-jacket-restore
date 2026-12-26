@@ -34,7 +34,6 @@ https://github.com/user-attachments/assets/0f67fbe7-f03a-4b77-88e5-0c138b65a7c0
 | Target | Status |
 | --- | --- |
 | VODKA Continued 1.1.1 | Tested in-game  |
-| Jason and Lucia | Both supported, including companion restoration |
 | Other game builds or loaders | Not yet verified |
 
 Using a different loader or game build? If AJR works for you or you would like support for a specific version, please let me know by [opening an issue](https://github.com/kAly-59/auto-jacket-restore/issues).
