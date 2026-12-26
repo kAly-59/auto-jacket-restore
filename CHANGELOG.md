@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.2 — LMB support
+
+- Added LARP More Better (LMB) compatibility with automatic runtime profile recognition.
+- Same standalone DLL for LMB, Darner and VODKA Continued, with no extra configuration.
+- Tested in-game on LMB v0.9.0.
+
+**Installation:** Replace any older AJR DLL in your loader's `mods` folder with `AutoJacketRestore.dll`, then restart the game.
+
 ## 1.1.1 — Darner compatibility
 
 - Added Darner support through automatic runtime signature recognition, using the same standalone DLL.
