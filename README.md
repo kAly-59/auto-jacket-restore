@@ -39,6 +39,14 @@ https://github.com/user-attachments/assets/0f67fbe7-f03a-4b77-88e5-0c138b65a7c0
 
 Using a different loader or game build? If AJR works for you or you would like support for a specific version, please let me know by [opening an issue](https://github.com/kAly-59/auto-jacket-restore/issues).
 
+### Tested hardware
+
+- CPU: AMD Ryzen 5 5600
+- GPU: NVIDIA GeForce RTX 5070 (12 GB VRAM)
+- OS: Windows 11
+
+This is my test setup, not a minimum requirement. AMD GPUs have not yet been tested by me. Compatibility reports for other hardware are welcome.
+
 ## Installation
 
 1. Close the game and its loader.
