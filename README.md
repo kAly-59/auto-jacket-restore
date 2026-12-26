@@ -32,7 +32,7 @@ https://github.com/user-attachments/assets/0f67fbe7-f03a-4b77-88e5-0c138b65a7c0
 
 | Target | Status |
 | --- | --- |
-| VODKA Continued 1.1.0 Stable | **Tested in-game** |
+| VODKA Continued 1.1.1 Stable | **Tested in-game** |
 | VODKA 0.9.2 | **Tested in-game** |
 | Jason and Lucia | Supported |
 | Other game builds or loaders | Not yet verified |
