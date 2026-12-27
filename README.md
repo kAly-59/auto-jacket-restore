@@ -33,7 +33,7 @@ https://github.com/user-attachments/assets/0f67fbe7-f03a-4b77-88e5-0c138b65a7c0
 
 | Target | Status |
 | --- | --- |
-| VODKA Continued v1.1.1 | Tested in-game  |
+| VODKA Continued v1.1.2 | Tested in-game  |
 | Darner v2026.12.25.01 | Tested in-game |
 | LARP More Better (LMB) v0.9.0 | Tested in-game |
 | Other game builds or loaders | Not yet verified |
