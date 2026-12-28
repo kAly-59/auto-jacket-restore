@@ -52,7 +52,7 @@ This is my test setup, not a minimum requirement. AMD GPUs have not yet been tes
 
 1. Close the game and its loader.
 2. Download [`AutoJacketRestore.dll`](https://github.com/kAly-59/auto-jacket-restore/releases/latest/download/AutoJacketRestore.dll) from the [latest release](https://github.com/kAly-59/auto-jacket-restore/releases/latest).
-3. Remove any older AJR DLL from the loader's `mods` directory and place the new DLL there.
+3. Remove any older Auto Jacket Restore (AJR) and JacketArmorLayer (JOA) DLL and from the loader's mods directory. The two mods are alternatives, do not install both.
 4. Start the game normally.
 
 Equip armor while wearing a jacket, then remove the armor. AJR will attempt to restore the previous jacket. You do not need to press a key or switch characters when both protagonists are automatically recognized.
