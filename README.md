@@ -1,5 +1,7 @@
 # Auto Jacket Restore (AJR)
 
+![Auto Jacket Restore — Jason before, during and after wearing body armor](media/ajr-banner.png)
+
 ![Version](https://img.shields.io/badge/version-1.2.0-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-555)
 ![Dependencies](https://img.shields.io/badge/VISE-not%20required-success)
