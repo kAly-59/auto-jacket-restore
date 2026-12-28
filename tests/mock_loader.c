@@ -35,7 +35,11 @@ static int MS CloseHandle(void *h){assert(h==(void *)0x1234 || h==(void *)0x44);
 static int MS DisableThreadLibraryCalls(void *h){assert(h);return 1;}
 static void MS OutputDebugStringA(const char *s){puts(s);}
 
-static void *MS GetModuleHandleW(const W *s){(void)s;return mode==2?0:(void*)0x140000000ULL;}
+static unsigned conflict_fixture,variant_fixture,late_profile_fixture,common_fixture,accessory_fixture,accessory_reads,retry_fixture,retry_last_request_build,rapid_fixture,observation_fixture,first_equip_tick,last_request_tick;
+static void *MS GetModuleHandleW(const W *s){
+ if(s&&(*s=='A'||*s=='J'))return conflict_fixture==1||(conflict_fixture==2&&slept>=6)?(void*)0x180000000ULL:0;
+ return mode==2?0:(void*)0x140000000ULL;
+}
 static int MS GetModuleHandleExW(unsigned flags,const W *addr,void **out){assert(flags==5&&addr);*out=(void*)1;return 1;}
 static void *MS CreateThread(void *a,uint64_t sz,unsigned (MS *fn)(void*),void *arg,unsigned fl,unsigned *id){assert(!a&&!sz&&!fl&&!id);pending=fn;pending_arg=arg;return (void*)0x44;}
 
@@ -52,17 +56,17 @@ static unsigned calls,builds,residencies,requests,equips,in_dispatch,probe_unsta
 static unsigned female_case(void){return mode==55||mode==66||mode==70||(mode==56&&slept>=20&&slept<40);}
 static uint64_t *slot_ptr(unsigned i){return (uint64_t*)(BASE+slot_rvas[i]);}
 static uint64_t MS fake_run(uint64_t a,uint64_t b,uint64_t c,uint64_t d,uint64_t e,uint64_t f){assert(a==CTX&&b==2&&c==3&&d==4&&e==5&&f==6);calls++;return 0x123456789abcdef0ULL;}
-static unsigned job_gender(void){return mode==67?(builds==0):mode==68?(builds!=0):female_case();}
-static unsigned char *MS fake_builder(unsigned char *buf,uint32_t item,uint32_t gender,uint32_t pack){assert(item==0x1234abcd&&gender==job_gender()&&pack==0x44e21c90);builds++;memcpy(buf,&item,4);memcpy(buf+4,&pack,4);buf[8]=(gender<<4)|1;buf[9]=4;buf[10]=3;buf[11]=mode==41?0:255;return buf;}
-static unsigned char MS fake_resident(const unsigned char *buf){assert(buf[0]==0xcd&&buf[1]==0xab&&buf[8]==((mode==67?builds==1:mode==68?builds==2:female_case())?0x11:1)&&buf[9]==4&&buf[10]==15&&buf[11]==255);residencies++;return mode==45||mode==50?0:mode==47||mode==49?requests>0:1;}
+static unsigned job_gender(void){if(rapid_fixture==11)return active_equips<2;if(rapid_fixture==13)return 0;return mode==67?(builds==0):mode==68?(builds!=0):female_case();}
+static unsigned char *MS fake_builder(unsigned char *buf,uint32_t item,uint32_t gender,uint32_t pack){assert(item==0x1234abcd&&gender==job_gender()&&pack==(variant_fixture==2?0x12345678:0x44e21c90));builds++;memcpy(buf,&item,4);memcpy(buf+4,&pack,4);buf[8]=(gender<<4)|1;buf[9]=4;buf[10]=3;buf[11]=mode==41?0:255;return buf;}
+static unsigned char MS fake_resident(const unsigned char *buf){assert(buf[0]==0xcd&&buf[1]==0xab&&buf[8]==((rapid_fixture==11?active_equips<2:rapid_fixture==13?0:mode==67?builds==1:mode==68?builds==2:female_case())?0x11:1)&&buf[9]==4&&buf[10]==15&&buf[11]==255);residencies++;if(retry_fixture&&mode>=69)return retry_fixture==4?retry_last_request_build==builds:requests>0;if(retry_fixture==19&&mode==67)return builds==1||requests>0;return mode==45||mode==50?0:mode==47||mode==49?requests>0:1;}
 static void check_empty(const unsigned char*p){assert(((uintptr_t)p&15)==0);for(int i=0;i<32;i++)assert(!p[i]);}
-static void MS fake_request(unsigned char*out,const unsigned char*key,uint32_t flags,const float*pos,const unsigned char*d,const unsigned char*f){assert(flags==0&&((uintptr_t)pos&15)==0&&key[10]==15);check_empty(d);check_empty(f);requests++;if(mode!=50)memcpy(out,key,12);}
+static void MS fake_request(unsigned char*out,const unsigned char*key,uint32_t flags,const float*pos,const unsigned char*d,const unsigned char*f){assert(flags==0&&((uintptr_t)pos&15)==0&&key[10]==15);check_empty(d);check_empty(f);requests++;last_request_tick=slept;if(retry_fixture)retry_last_request_build=builds;if(mode!=50&&retry_fixture!=14)memcpy(out,key,12);}
 static unsigned char MS fake_equip(void*ped,unsigned char*key,unsigned char m,uint64_t stamp,const unsigned char*d,const unsigned char*f){assert(key[10]==15&&m==1&&stamp==0);
  if(mode==67||mode==68){
   if(ped==(void*)0x160000000ULL){assert(key[8]==1);partner_equips++;}
   else {assert(ped==(void*)0x160200000ULL&&key[8]==0x11);active_equips++;}
- }else if(mode>=69)assert(ped==(void*)0x160000100ULL);else assert(ped==(void*)0x160000000ULL);
- check_empty(d);check_empty(f);equips++;return mode!=48&&!(mode==53&&equips==1);}
+ }else if(mode>=69)assert(ped==(void*)(rapid_fixture==13?0x160000000ULL:0x160000100ULL));else assert(ped==(void*)0x160000000ULL);
+ check_empty(d);check_empty(f);if(!equips)first_equip_tick=slept;equips++;return mode!=48&&!(mode==53&&equips==1);}
 static void page(uint64_t a){void *p=(void*)(a&~4095ULL);void *r=mmap(p,4096,PROT_READ|PROT_WRITE|PROT_EXEC,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED_NOREPLACE,-1,0);if(r!=p)assert(r==MAP_FAILED);}
 static void stub(uint64_t a,void *f){page(a);unsigned char *p=(void*)a;p[0]=0x48;p[1]=0xb8;memcpy(p+2,&f,8);p[10]=0xff;p[11]=0xe0;}
 static void setup(void){if(mode<38)return;for(unsigned i=0;i<4;i++){uint64_t *v=slot_ptr(i);page((uint64_t)(v-17));page((uint64_t)v);for(unsigned j=0;j<17;j++)v[j-17L]=BASE+0x1000+j*16;*v=RUN;}if(mode==39)*slot_ptr(1)=BASE+0x1234;stub(RUN,fake_run);stub(BUILDER,fake_builder);stub(RESIDENT,fake_resident);stub(REQUEST,fake_request);stub(EQUIP,fake_equip);}
@@ -75,15 +79,70 @@ static int MS ReadProcessMemory(void *proc,const void *ptr,void *out,uint64_t n,
  assert(proc==(void*)-1);*got=0;uint64_t a=(uintptr_t)ptr; if(mode==2||a<0x140000000ULL)return 0; if(mode>=69&&a>=0x160000100ULL&&a<0x160000200ULL){
  if(slept<12)return 0;a=0x160200000ULL+(a-0x160000100ULL);
  }uint64_t r=a-0x140000000ULL;
- unsigned char bytes[208]={0}; unsigned elapsed=slept>=late_start?slept-late_start:0;unsigned phase=elapsed<4?0:elapsed<10?1:2; if(mode>=52)phase=slept<20?phase:slept<24?0:slept<30?1:slept<40?2:slept<44?0:slept<50?1:2;unsigned cycle=slept<20?1:slept<40?2:3;if(mode==54){phase=slept<40?phase:slept<640?0:slept<650?1:2;cycle=slept<20?1:slept<40?2:3;}int worn=(mode==47&&equips)||(mode>=52&&equips>=cycle&&!(mode==53&&cycle==1));uint64_t v=0;uint32_t w=0;uint16_t h=0;
+ unsigned char bytes[208]={0}; unsigned elapsed=slept>=late_start?slept-late_start:0;unsigned phase=elapsed<4?0:elapsed<10?1:2; if(mode>=52)phase=slept<20?phase:slept<24?0:slept<30?1:slept<40?2:slept<44?0:slept<50?1:2;unsigned cycle=slept<20?1:slept<40?2:3;if(mode==54){phase=slept<40?phase:slept<640?0:slept<650?1:2;cycle=slept<20?1:slept<40?2:3;}int worn=(mode==47&&equips)||(mode>=52&&equips>=cycle&&!(mode==53&&cycle==1));if(rapid_fixture&&mode<57){phase=slept<4?0:slept<10?1:slept<(rapid_fixture==4?50:14)?2:slept<(rapid_fixture==4?54:18)?1:2;if(rapid_fixture==5&&slept>=22&&slept<26)phase=1;worn=equips>=(rapid_fixture==5?3:2);}
+ uint64_t v=0;uint32_t w=0;uint16_t h=0;
+ if(common_fixture&&r==0x02778753){const unsigned char expected[]={ 0x21,0xd0,0x4c,0x8b,0x1d,0x94,0xd3,0x11,0x05,0x48,0x6b,0xd0,0x38 };if(n!=sizeof expected)return 0;memcpy(out,expected,n);*got=n;return 1;}
+ if(common_fixture&&r==0x04ecce30){const unsigned char expected[]={ 0x8b,0x0d,0xa6,0x8c,0x9c,0x02,0x48,0x8b,0x05,0xab,0x8c,0x9c,0x02,0x41,0x89,0xca,0x44,0x8d,0x49,0x01,0x45,0x21,0xc2,0x46,0x8b,0x14,0x90,0x45 };if(n!=sizeof expected)return 0;memcpy(out,expected,n);*got=n;return 1;}
+ if(common_fixture&&r==0x039997c2){const unsigned char expected[]={ 0x41,0x8b,0x85,0x8c,0x01,0x00,0x00 };if(n!=sizeof expected)return 0;memcpy(out,expected,n);*got=n;return 1;}
+ if(common_fixture&&r==0x039997d5){const unsigned char expected[]={ 0x45,0x8b,0xb5,0x74,0x02,0x00,0x00,0x49,0x8b,0x9d,0x90,0x01,0x00,0x00,0x49,0x8b,0xad,0x78,0x02,0x00,0x00 };if(n!=sizeof expected)return 0;memcpy(out,expected,n);*got=n;return 1;}
+ if(common_fixture&&r==0x02778784){const unsigned char expected[]={ 0x49,0x89,0x7c,0x13,0x18,0x4d,0x89,0x4c,0x13,0x20,0x49,0x89,0x74,0x13,0x28 };if(n!=sizeof expected)return 0;memcpy(out,expected,n);*got=n;return 1;}
+ if(common_fixture&&r==0x0399981d){const unsigned char expected[]={ 0x8b,0x03,0x4c,0x89,0xf9,0x49,0x89,0xed,0x41,0x39,0x45,0x50 };if(n!=sizeof expected)return 0;memcpy(out,expected,n);*got=n;return 1;}
+ if(accessory_fixture&&mode>=67&&!in_dispatch){
+  if(accessory_fixture==12&&slept==27&&a==0x160030400ULL+0x160&&n==4)return 0;
+  if(a==0x160030800ULL+0x160&&n==4){
+   if((accessory_fixture==1&&slept==27)||(accessory_fixture==4&&slept>=27&&slept<=45)||
+      (accessory_fixture==6&&slept>=28&&slept<=30)||(accessory_fixture==7&&(slept==26||slept==28))||
+      (accessory_fixture==8&&slept>=26&&slept<=31))return 0;
+   if(accessory_fixture==3&&slept==27&&++accessory_reads>=5)return 0;
+  }
+  if(accessory_fixture==2&&slept==27&&a==0x160030400ULL+0x160&&n==4)return 0;
+ }
+ if(observation_fixture&&mode>=69){
+  unsigned ap=slept<25?0:slept<30?1:2;
+  int gear=ap!=2||((observation_fixture==1||observation_fixture==2)&&equips>=2)||
+   (observation_fixture==2&&equips==1&&slept==first_equip_tick)||
+   (observation_fixture==4&&equips)||(observation_fixture==7&&equips&&slept>=first_equip_tick+2);
+  unsigned item=ap==1?0x4567abcd:observation_fixture==4&&equips?0x9999abcd:0x1234abcd;
+  if(observation_fixture==6&&equips&&slept>=first_equip_tick+10&&slept<=first_equip_tick+14&&a==0x160030800ULL+0x160&&n==4)return 0;
+  if(a==0x160030800ULL+0x160&&n==4){w=gear?2:1;memcpy(bytes,&w,4);goto probe_read_done;}
+  if(a==0x160220000ULL&&n==8){v=0x160270000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if(a==0x160270050ULL&&n==8){w=observation_fixture==5&&equips?0x81:0x80;memcpy(bytes,&w,4);w=0x34596CE1;memcpy(bytes+4,&w,4);goto probe_read_done;}
+  if(a==0x160220028ULL&&n==8&&gear){v=0x160230000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if(a==0x160220030ULL&&n==8&&gear){v=0x160240000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if(a==0x160230050ULL&&n==8){w=item;memcpy(bytes,&w,4);w=ap==1?0xF8BB65BE:0xB82D0DBA;memcpy(bytes+4,&w,4);goto probe_read_done;}
+  if(a>=0x160240000ULL&&a<0x16024002cULL){uint32_t fields[11]={item,0x44e21c90,0x44e21c90,ap==1?0xF8BB65BE:0xB82D0DBA};unsigned off=a-0x160240000ULL;memcpy(bytes,(unsigned char*)fields+off,n);goto probe_read_done;}
+ }
+ if(((rapid_fixture==7||rapid_fixture==8||rapid_fixture==9||rapid_fixture==12)&&mode>=69)||(rapid_fixture==11&&mode==67)){
+  unsigned ap=slept<25?0:slept<30?1:rapid_fixture==12?2:slept<(rapid_fixture==11?36:34)?2:slept<(rapid_fixture==11?40:38)?1:2;
+  int gear=ap!=2||(rapid_fixture==11?active_equips>=2:equips>=(rapid_fixture==12?1:2));
+  if(a==0x160030800ULL+0x160&&n==4){w=gear?2:1;memcpy(bytes,&w,4);goto probe_read_done;}
+  if(a==0x160220000ULL&&n==8){v=0x160270000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if(a==0x160270050ULL&&n==8){w=((rapid_fixture==8&&slept>=34)||(rapid_fixture==9&&slept>=36))?0x81:0x80;memcpy(bytes,&w,4);w=0x34596CE1;memcpy(bytes+4,&w,4);goto probe_read_done;}
+  if(a==0x160220028ULL&&n==8&&gear){v=0x160230000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if(a==0x160220030ULL&&n==8&&gear){v=0x160240000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if(a==0x160230050ULL&&n==8){w=ap==0||ap==2?0x1234abcd:0x4567abcd;memcpy(bytes,&w,4);w=ap==1?0xF8BB65BE:0xB82D0DBA;memcpy(bytes+4,&w,4);goto probe_read_done;}
+  if(a>=0x160240000ULL&&a<0x16024002cULL){uint32_t fields[11]={ap==1?0x4567abcd:0x1234abcd,0x44e21c90,0x44e21c90,ap==1?0xF8BB65BE:0xB82D0DBA};unsigned off=a-0x160240000ULL;memcpy(bytes,(unsigned char*)fields+off,n);goto probe_read_done;}
+ }
+ if(retry_fixture&&mode>=69){
+  int changed=retry_fixture==10?slept>=31:requests>0;
+  int extra=(retry_fixture==7||retry_fixture==13||retry_fixture==14||retry_fixture==15)?0:retry_fixture==2?!changed:retry_fixture==3||retry_fixture==11?1:retry_fixture==4?(requests&1):changed;
+  if(retry_fixture==9&&requests&&slept<=33&&a==0x160030800ULL+0x160&&n==4)return 0;
+  if(a==0x160030800ULL+0x160&&n==4){w=extra?2:1;memcpy(bytes,&w,4);goto probe_read_done;}
+  if(a==0x160220028ULL&&n==8&&extra){v=0x160260000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if(a==0x160260050ULL&&n==8&&extra){w=(retry_fixture==3&&changed)?0x23456789:0x12345678;memcpy(bytes,&w,4);w=retry_fixture==5?0xB7174333:retry_fixture==16?0x9925C067:retry_fixture==17?0xAA762282:retry_fixture==18?0xBF718B3A:0xD49A5421;memcpy(bytes+4,&w,4);goto probe_read_done;}
+  if(a==0x16020009cULL&&n==4&&retry_fixture==6&&changed){w=0x60003;memcpy(bytes,&w,4);goto probe_read_done;}
+  if(a==0x160200028ULL&&n==8&&retry_fixture==7&&changed)return 0;
+ }
+ if(retry_fixture==19&&mode==67&&requests&&builds==2&&slept==last_request_tick+1&&a==0x160030400ULL+0x160&&n==4)return 0;
  if(mode>=57){
   int second=mode<69&&slept>=20 && !(mode==60 && slept>=50);
   phase=0; worn=0;
+  if(rapid_fixture==13&&a>=0x160030400ULL&&a<0x160090000ULL){phase=slept<25?0:slept<30?1:2;worn=equips>0;}
   if(second && a>=0x160030400ULL && a<0x160090000ULL){
-   phase=slept<25?0:slept<30?1:2;worn=(mode==67||mode==68)?partner_equips>0:equips>0;
+   phase=slept<25?0:slept<30?1:rapid_fixture==11&&slept>=36&&slept<40?1:2;worn=(mode==67||mode==68)?partner_equips>0:equips>0;
   }
   /* A stable second entity with its own ECS entry and clothing storage. */
-  if(r==0x0AB56E38 && n==8){v=(mode==63&&in_dispatch&&slept>=31)?0x160000000ULL:second?0x160200000ULL:0x160000000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if(r==0x0AB56E38 && n==8){v=((rapid_fixture==12||rapid_fixture==13)&&slept>=27)?0x160000100ULL:(accessory_fixture==10&&slept==27)?0x160000008ULL:(mode==63&&in_dispatch&&slept>=31)?0x160000000ULL:second?0x160200000ULL:0x160000000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
   if(a==0x16000009cULL && n==4 && ((mode==58 && second)||(mode==62&&in_dispatch&&slept>=31))){w=0x60003;memcpy(bytes,&w,4);goto probe_read_done;}
   if(a==0x160000028ULL&&n==8&&mode==64&&in_dispatch&&slept>=31){goto probe_read_done;}
   if(a==0x160030400ULL+0x160&&n==4&&mode==65&&second&&slept<25){w=1;memcpy(bytes,&w,4);goto probe_read_done;}
@@ -99,14 +158,14 @@ static int MS ReadProcessMemory(void *proc,const void *ptr,void *out,uint64_t n,
    if(off==0x25c&&n==4){w=role==1?0x1f1bec15:0x080b4e9b;memcpy(bytes,&w,4);goto probe_read_done;}
    if(off==0x264&&n==4){w=(is_partner&&mode==70)?0x12345678:0xF6A70676;memcpy(bytes,&w,4);goto probe_read_done;}
   }
-  if(mode==72&&slept>=12){
+  if((mode==72&&slept>=12)||(accessory_fixture==9&&slept==27)){
    if(a==0x160000230ULL&&n==1){bytes[0]=3;goto probe_read_done;}
    if(a==0x16000029cULL&&n==4){w=0x60003;memcpy(bytes,&w,4);goto probe_read_done;}
    if(a==0x160000220ULL&&n==8){v=0x160210000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
   }
   if(mode>=69&&a==0x160200028ULL&&n==8){v=0x160250000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
   if(a==0x160200030ULL && n==1){bytes[0]=3;goto probe_read_done;}
-  if(a==0x16020009cULL && n==4){w=0x60002;memcpy(bytes,&w,4);goto probe_read_done;}
+  if(a==0x16020009cULL && n==4){w=accessory_fixture==5&&slept==27?0x60003:0x60002;memcpy(bytes,&w,4);goto probe_read_done;}
   if(a==0x160200020ULL && n==8){v=0x160210000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
   if(a==0x160210264ULL && n==4){w=0x12345678;memcpy(bytes,&w,4);goto probe_read_done;}
   if(a==0x160010000ULL+2*(2*77+0x12) && n==2){h=2;memcpy(bytes,&h,2);goto probe_read_done;}
@@ -115,14 +174,16 @@ static int MS ReadProcessMemory(void *proc,const void *ptr,void *out,uint64_t n,
   if(a==0x160220000ULL && n==8){v=0x160230000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
   if((mode==67||mode==68||mode>=69)&&a==0x160230050ULL&&n==8){
    unsigned ap=slept<25?0:slept<(mode==67||mode>=69?30:31)?1:2;
-   w=ap==0||(mode>=69?equips:active_equips)?0x1234abcd:ap==1?0x4567abcd:0x80;memcpy(bytes,&w,4);
-   w=ap==0||(mode>=69?equips:active_equips)?0xB82D0DBA:ap==1?0xF8BB65BE:0x34596CE1;memcpy(bytes+4,&w,4);goto probe_read_done;
+   if(retry_fixture==11&&requests)ap=1;
+   if(retry_fixture==12&&requests){w=0x9999abcd;memcpy(bytes,&w,4);w=0xB82D0DBA;memcpy(bytes+4,&w,4);goto probe_read_done;}
+   w=ap==0||(mode>=69?((retry_fixture==8||retry_fixture==15)?0:equips):active_equips)?0x1234abcd:ap==1?0x4567abcd:(retry_fixture==13&&requests?0x81:0x80);memcpy(bytes,&w,4);
+   w=ap==0||(mode>=69?((retry_fixture==8||retry_fixture==15)?0:equips):active_equips)?0xB82D0DBA:ap==1?0xF8BB65BE:0x34596CE1;memcpy(bytes+4,&w,4);goto probe_read_done;
   }
   if((mode==67||mode==68||mode>=69)&&a==0x160220008ULL&&n==8){v=0x160240000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
   if((mode==67||mode==68||mode>=69)&&a==0x16023003cULL&&n==4){w=0x44e21c90;memcpy(bytes,&w,4);goto probe_read_done;}
   if((mode==67||mode==68||mode>=69)&&a>=0x160240000ULL&&a<0x16024002cULL){
    unsigned ap=slept<25?0:slept<(mode==67||mode>=69?30:31)?1:2;
-   uint32_t fields[11]={ap==0||(mode>=69?equips:active_equips)?0x1234abcd:0x4567abcd,0x44e21c90,0x44e21c90,ap==0||(mode>=69?equips:active_equips)?0xB82D0DBA:0xF8BB65BE};
+   uint32_t fields[11]={ap==0||(mode>=69?((retry_fixture==8||retry_fixture==15)?0:equips):active_equips)?0x1234abcd:0x4567abcd,0x44e21c90,0x44e21c90,ap==0||(mode>=69?((retry_fixture==8||retry_fixture==15)?0:equips):active_equips)?0xB82D0DBA:0xF8BB65BE};
    unsigned off=a-0x160240000ULL;if(off+n>44)return 0;memcpy(bytes,(unsigned char*)fields+off,n);goto probe_read_done;
   }
   if(a==0x160230050ULL && n==8){w=0x33333333;memcpy(bytes,&w,4);w=0xB82D0DBA;memcpy(bytes+4,&w,4);goto probe_read_done;}
@@ -180,12 +241,12 @@ static int MS ReadProcessMemory(void *proc,const void *ptr,void *out,uint64_t n,
  else if(a==0x1600c0000ULL+88&&n==24){w=mode==19?0xdeadbeef:0x1234abcd;memcpy(bytes,&w,4);if(mode==18){w=0x11111111;memcpy(bytes+4,&w,4);}w=1;memcpy(bytes+12,&w,4);v=0x1600d0000ULL;memcpy(bytes+16,&v,8);}
  else if(a==0x1600c0000ULL+264&&n==24){w=mode==19?0xdeadbeef:0x4567abcd;memcpy(bytes,&w,4);if(mode==18){w=0x11111111;memcpy(bytes+4,&w,4);}w=1;memcpy(bytes+12,&w,4);v=0x1600d0000ULL;memcpy(bytes+16,&v,8);}
  else if(a==0x1600c0000ULL+176&&n==24){w=0x11111111;memcpy(bytes,&w,4);w=1;memcpy(bytes+12,&w,4);v=0x1600d1000ULL;memcpy(bytes+16,&v,8);}
- else if(a==0x1600d0000ULL&&n==4){w=(mode==17||mode==18||(mode==26&&phase==2))?0xdeadbeef:0x44e21c90;memcpy(bytes,&w,4);}
+ else if(a==0x1600d0000ULL&&n==4){w=(mode==17||mode==18||(mode==26&&phase==2))?0xdeadbeef:variant_fixture==2?0x12345678:0x44e21c90;memcpy(bytes,&w,4);}
  else if(a==0x1600d1000ULL&&n==4){w=0x44e21c90;memcpy(bytes,&w,4);}
  else if(r==0x0AB56E38){v=(mode==3||slept<late_start)?0:mode==43&&in_dispatch&&slept>=11?0x160000008ULL:0x160000000ULL;memcpy(bytes,&v,8);}
  else if(a==0x160000020ULL&&mode>=11){v=0x160090000ULL;memcpy(bytes,&v,8);}
- else if(a==0x160090264ULL&&mode>=11){w=(mode==12||female_case()||(mode==27&&phase==2))?0x12345678:0xF6A70676;memcpy(bytes,&w,4);}
- else if(a==0x16005013cULL&&mode>=11){w=mode==14?0xdeadbeef:0x44e21c90;memcpy(bytes,&w,4);}
+ else if(a==0x160090264ULL&&mode>=11){w=(rapid_fixture==3&&slept>=14)?(female_case()?0xF6A70676:0x12345678):(mode==12||female_case()||(mode==27&&phase==2))?0x12345678:0xF6A70676;memcpy(bytes,&w,4);}
+ else if(a==0x16005013cULL&&mode>=11){w=mode==14?0xdeadbeef:(variant_fixture==2||(variant_fixture==1&&worn))?0x12345678:0x44e21c90;memcpy(bytes,&w,4);}
  else if(a==0x160000028ULL&&n==8){v=0x160150000ULL;memcpy(bytes,&v,8);}
  else if(a==0x160000030ULL){bytes[0]=3;}
  else if(a==0x16000009cULL){w=0x60001;memcpy(bytes,&w,4);}
@@ -195,15 +256,17 @@ static int MS ReadProcessMemory(void *proc,const void *ptr,void *out,uint64_t n,
  else if(a==0x160010000ULL+2*(77+0x12)){h=1;memcpy(bytes,&h,2);}
  else if(a==0x160020000ULL+0x120){v=0x160030000ULL;memcpy(bytes,&v,8);}
  else if(a==0x160020000ULL+0x128){v=0x400;memcpy(bytes,&v,8);}
- else if(a==0x160030400ULL+0x160){w=phase==2&&mode!=24&&mode!=25&&!(mode==49&&requests)&&!(worn)?1:2;memcpy(bytes,&w,4);}
+ else if(a==0x160030400ULL+0x160){w=(rapid_fixture==6&&phase==1&&slept>=14)?3:phase==2&&mode!=24&&mode!=25&&!(mode==49&&requests)&&!(worn)?1:2;memcpy(bytes,&w,4);}
  else if(a==0x160030400ULL+0x168){v=0x160040000ULL;memcpy(bytes,&v,8);}
  else if(a==0x160040000ULL){v=0x160050000ULL;memcpy(bytes,&v,8);}
+ else if(rapid_fixture==6&&a==0x160040050ULL&&n==8){v=0x160270000ULL;memcpy(bytes,&v,8);}
+ else if(rapid_fixture==6&&a==0x160270050ULL&&n==8){w=0x43212345;memcpy(bytes,&w,4);w=0xD49A5421;memcpy(bytes+4,&w,4);}
  else if(a==0x160040028ULL&&n==40&&mode>=11){
   uint64_t links[]={0x160050100ULL,0x160060000ULL,0,0x160070000ULL,0x160080000ULL};memcpy(bytes,links,40);
  }
  else if(a==0x160040028ULL){v=0x160050100ULL;memcpy(bytes,&v,8);}
  else if(a==0x160040030ULL){v=0x160060000ULL;memcpy(bytes,&v,8);}
- else if(a==0x160050050ULL){w=0x80;memcpy(bytes,&w,4);w=0x34596CE1;memcpy(bytes+4,&w,4);}
+ else if(a==0x160050050ULL){w=((rapid_fixture==2&&slept>=14)||(rapid_fixture==10&&slept>=16))?0x81:0x80;memcpy(bytes,&w,4);w=0x34596CE1;memcpy(bytes+4,&w,4);}
  else if(a==0x160050150ULL){w=phase==0|| (phase==2&&(mode==24||(worn)))?0x1234abcd:phase==2&&mode==25?0x33333333:0x4567abcd;memcpy(bytes,&w,4);w=phase==0||phase==2?0xB82D0DBA:0xF8BB65BE;memcpy(bytes+4,&w,4);}
  else if(mode>=11&&a==0x160050100ULL&&n==64){bytes[0]=0x42;}
  else if(mode>=11&&a==0x160050140ULL&&n==64){w=phase==0?0x1234abcd:0x4567abcd;memcpy(bytes+16,&w,4);w=phase==0?0xB82D0DBA:0xF8BB65BE;memcpy(bytes+20,&w,4);}
@@ -216,11 +279,12 @@ static int MS ReadProcessMemory(void *proc,const void *ptr,void *out,uint64_t n,
   memcpy(rec+pos,&w,4);rec[pos+8]=0x11;rec[pos+9]=4;rec[pos+10]=0xf;rec[pos+11]=0xff;
   if(mode==6){memcpy(rec+28,&w,4);rec[32]=0x55;rec[36]=0x11;rec[37]=4;rec[38]=0xf;rec[39]=0xff;}
   if(mode==10){memcpy(rec+20,&w,4);rec[24]=0x22;rec[28]=0x11;rec[29]=4;rec[30]=0xf;rec[31]=0xff;/* conflicting extended candidate must not override a record match */}
-  if(mode>=11){uint32_t fields[]={phase==0||(phase==2&&(mode==24||(worn)))?0x1234abcd:phase==2&&mode==25?0x33333333:0x4567abcd,0x44e21c90,0x44e21c90,phase==0||phase==2?0xB82D0DBA:0xF8BB65BE,0xa9b35519,1,0x467c46a1,0x6345ba27,0x6345ba27,0xb7174333,0xa9b35519};memcpy(rec,fields,44);}
+  if(mode>=11){uint32_t fields[]={phase==0||(phase==2&&(mode==24||(worn)))?0x1234abcd:phase==2&&mode==25?0x33333333:0x4567abcd,(variant_fixture==2||(variant_fixture==1&&worn))?0x12345678:0x44e21c90,(variant_fixture==2||(variant_fixture==1&&worn))?0x12345678:0x44e21c90,phase==0||phase==2?0xB82D0DBA:0xF8BB65BE,0xa9b35519,1,0x467c46a1,0x6345ba27,0x6345ba27,0xb7174333,0xa9b35519};memcpy(rec,fields,44);}
   memcpy(bytes,rec+off,n);
  }
  else return 0;
  probe_read_done:
+ if(late_profile_fixture&&n==128&&r==0x03DE1F10&&slept<12)bytes[127]^=1;
  if(darner_fixture&&n==128&&r>=0x03DE1F10&&r<=0x03DE2010&&(r-0x03DE1F10)%128==0){
   unsigned i=(r-0x03DE1F10)/128;
   if(darner_fixture!=2||i!=1)memcpy(bytes,darner_run[i],128);
@@ -247,7 +311,7 @@ static uint16_t u16(const unsigned char *p){uint16_t v;memcpy(&v,p,2);return v;}
 static uint32_t u32(const unsigned char *p){uint32_t v;memcpy(&v,p,4);return v;}
 static uint64_t u64(const unsigned char *p){uint64_t v;memcpy(&v,p,8);return v;}
 int main(int argc,char **argv){
- assert(argc==3||argc==4); mode=atoi(argv[2]);const char *profile=getenv("AJR_DARNER_FIXTURE");if(profile)darner_fixture=atoi(profile);profile=getenv("AJR_LMB_FIXTURE");if(profile)lmb_fixture=atoi(profile);if(argc==4)late_start=atoi(argv[3]);if(mode==61){mode=47;transient_run=1;late_start=400;}setup();FILE *f=fopen(argv[1],"rb");assert(f);fseek(f,0,SEEK_END);long n=ftell(f);rewind(f);unsigned char *b=malloc(n);assert(fread(b,1,n,f)==n);fclose(f);
+ assert(argc==3||argc==4); mode=atoi(argv[2]);const char *profile=getenv("AJR_DARNER_FIXTURE");if(profile)darner_fixture=atoi(profile);profile=getenv("AJR_LMB_FIXTURE");if(profile)lmb_fixture=atoi(profile);profile=getenv("AJR_CONFLICT_FIXTURE");if(profile)conflict_fixture=atoi(profile);profile=getenv("AJR_VARIANT_FIXTURE");if(profile)variant_fixture=atoi(profile);profile=getenv("AJR_LATE_PROFILE_FIXTURE");if(profile)late_profile_fixture=atoi(profile);profile=getenv("AJR_COMMON_FIXTURE");if(profile)common_fixture=atoi(profile);profile=getenv("AJR_ACCESSORY_FIXTURE");if(profile)accessory_fixture=atoi(profile);profile=getenv("AJR_RETRY_FIXTURE");if(profile)retry_fixture=atoi(profile);profile=getenv("AJR_RAPID_FIXTURE");if(profile)rapid_fixture=atoi(profile);profile=getenv("AJR_OBSERVATION_FIXTURE");if(profile)observation_fixture=atoi(profile);if(argc==4)late_start=atoi(argv[3]);if(mode==61){mode=47;transient_run=1;late_start=400;}setup();FILE *f=fopen(argv[1],"rb");assert(f);fseek(f,0,SEEK_END);long n=ftell(f);rewind(f);unsigned char *b=malloc(n);assert(fread(b,1,n,f)==n);fclose(f);
  unsigned char *p=b+u32(b+0x3c);assert(u32(p)==0x4550 && u16(p+4)==0x8664);
  unsigned char *o=p+24;assert(u16(o)==0x20b);
  unsigned size=u32(o+56);unsigned char *m=mmap(0,size,PROT_READ|PROT_WRITE|PROT_EXEC,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);assert(m!=MAP_FAILED);
@@ -261,6 +325,48 @@ int main(int argc,char **argv){
  }
  int (MS *entry)(void *,unsigned,void *)=(void *)(m+u32(o+16));
  assert(entry(m,1,0)==1); assert(pending&&opened==0&&closed==1);if(!setjmp(session_exit))pending(pending_arg); assert(opened==1&&closed==(session_stopped?1:2));assert(strstr(logfile,"AutoJacketRestore.log"));assert(strstr(logbuf,"VODKA 0.9.2"));fprintf(stderr,"%s\n",logbuf);
+ if(conflict_fixture){
+  assert(strstr(logbuf,"CONFLICT: AOJ/JOA loaded, AJR disabled"));assert(!builds&&!requests&&!equips);
+  for(unsigned i=0;i<4;i++)assert(*slot_ptr(i)==RUN);
+  if(conflict_fixture==1)assert(!strstr(logbuf,"BRIDGE_INSTALL: OK"));else assert(strstr(logbuf,"BRIDGE_REMOVE slot="));
+  puts("Conflict protection passed.");return 0;
+ }
+ if(variant_fixture==1){assert(equips==1);assert(strstr(logbuf,"RESTORE: VARIANT_MISMATCH"));assert(!strstr(logbuf,"RESTORE: VERIFIED_WORN"));puts("Variant verification passed.");return 0;}
+ if(variant_fixture==2){assert(equips==(mode==55?3:1));assert(strstr(logbuf,"RESTORE: VERIFIED_WORN (EXACT PACK)"));assert(!strstr(logbuf,"RESTORE: VARIANT_MISMATCH"));puts("Non-default saved pack passed.");return 0;}
+ if(common_fixture){assert(strstr(logbuf,"COMMON_OUTFIT_CAPABILITY: MATCH (READ ONLY)"));assert(strstr(logbuf,"RUNTIME_CAPABILITY: READ_ONLY_FINAL"));assert(!strstr(logbuf,"BRIDGE_INSTALL: OK"));assert(!builds&&!requests&&!equips);for(unsigned i=0;i<4;i++)assert(*slot_ptr(i)==RUN);puts("Unknown runtime with known outfit gate stays read-only.");return 0;}
+ if(late_profile_fixture){assert(strstr(logbuf,"RUNTIME_CAPABILITY: READ_ONLY"));assert(strstr(logbuf,"RUNTIME_CAPABILITY: RECOVERED"));assert(strstr(logbuf,"RESTORE: VERIFIED_WORN (EXACT PACK)"));assert(equips==2);puts("Late runtime profile recovery passed.");return 0;}
+ if(observation_fixture){
+  if(observation_fixture==1||observation_fixture==2){assert(builds==2&&equips==2);assert(strstr(logbuf,"PARTNER_RETRY: ACCEPTED_BUT_OUTER_ABSENT"));assert(strstr(logbuf,"PARTNER_RESTORE: VERIFIED_WORN (EXACT PACK) (OUTFIT DATA ONLY; 3 SAMPLES)"));if(observation_fixture==2)assert(strstr(logbuf,"PARTNER_RESTORE: PROVISIONAL_LOST"));}
+  else if(observation_fixture==3){assert(builds==2&&equips==2);assert(strstr(logbuf,"PARTNER_RETRY: UNOBSERVED_LIMIT_REACHED"));assert(!strstr(logbuf,"PARTNER_RESTORE: VERIFIED_WORN"));}
+  else if(observation_fixture==7){assert(builds==1&&equips==1);assert(strstr(logbuf,"PARTNER_RESTORE: VERIFIED_WORN (EXACT PACK)"));assert(!strstr(logbuf,"PARTNER_RETRY: ACCEPTED_BUT_OUTER_ABSENT"));}
+  else {assert(builds==1&&equips==1);assert(!strstr(logbuf,"PARTNER_RESTORE: VERIFIED_WORN"));if(observation_fixture==5)assert(strstr(logbuf,"PARTNER_RETRY: CORE_OUTFIT_CHANGED (SKIP)"));}
+  puts("Stable observation scenario passed.");return 0;
+ }
+ if(rapid_fixture){
+  if(rapid_fixture==2||rapid_fixture==3||rapid_fixture==4||rapid_fixture==8||rapid_fixture==9||rapid_fixture==10){assert(builds==1&&equips==1);assert(!strstr(logbuf,"RESTORE: VERIFIED_WORN"));}
+  else if(rapid_fixture==11){assert(active_equips==2&&partner_equips==1&&builds==3&&equips==3);assert(strstr(logbuf,"PARTNER_RESTORE: VERIFIED_WORN (EXACT PACK)"));assert(strstr(logbuf,"WARDROBE_MEMORY: ACTIVE_JACKET_RECOVERED"));assert(strstr(logbuf,"WARDROBE_MEMORY: PARTNER_JACKET_RECOVERED"));}
+  else if(rapid_fixture==12||rapid_fixture==13){assert(builds==1&&equips==1);assert(strstr(logbuf,rapid_fixture==12?"WARDROBE_MEMORY: ACTIVE_JACKET_RECOVERED":"WARDROBE_MEMORY: PARTNER_JACKET_RECOVERED"));assert(strstr(logbuf,"RESTORE: VERIFIED_WORN (EXACT PACK)"));}
+  else {assert(builds==(rapid_fixture==5?3:2)&&equips==builds);assert(strstr(logbuf,"RESTORE: VERIFIED_WORN (EXACT PACK)"));assert(strstr(logbuf,"WARDROBE_MEMORY: REARMED"));}
+  puts("Rapid armor cycle passed.");return 0;
+ }
+ if(retry_fixture){
+  if(retry_fixture==4){assert(builds==3&&requests==3&&!equips);assert(strstr(logbuf,"PARTNER_RETRY: LIMIT_REACHED"));}
+  else if(retry_fixture==5||retry_fixture==6||retry_fixture==7||retry_fixture==11||retry_fixture==12||retry_fixture==13||retry_fixture==14){assert(builds==1&&!equips);if(retry_fixture==5||retry_fixture==13)assert(strstr(logbuf,"PARTNER_RETRY: CORE_OUTFIT_CHANGED (SKIP)"));}
+  else if(retry_fixture==8||retry_fixture==15){assert(builds==(retry_fixture==8?3:2)&&equips==2);assert(!strstr(logbuf,"PARTNER_RESTORE: VERIFIED_WORN"));assert(strstr(logbuf,"PARTNER_RETRY: ACCEPTED_BUT_OUTER_ABSENT"));}
+  else if(retry_fixture==19){assert(builds==3&&equips==2&&active_equips==1&&partner_equips==1);assert(strstr(logbuf,"PARTNER_RETRY: QUEUED attempt=2"));assert(strstr(logbuf,"PARTNER_RESTORE: VERIFIED_WORN (EXACT PACK)"));}
+  else {assert(builds==(retry_fixture==10?1:2)&&equips==1);assert(strstr(logbuf,"PARTNER_RESTORE: VERIFIED_WORN (EXACT PACK)"));}
+  puts("Interrupted restoration scenario passed.");return 0;
+ }
+ if(accessory_fixture){
+  if(accessory_fixture==4||accessory_fixture==5||accessory_fixture==9||accessory_fixture==10){
+   assert(!builds&&!equips);assert(!strstr(logbuf,"PARTNER_RESTORE: VERIFIED_WORN"));assert(strstr(logbuf,"PARTNER_HISTORY: DISCARDED"));
+  }else if(accessory_fixture==12){
+   assert(builds==2&&equips==2&&active_equips==1&&partner_equips==1);
+   assert(strstr(logbuf,"PARTNER_RESTORE: VERIFIED_WORN (EXACT PACK)"));assert(strstr(logbuf,"\nRESTORE: VERIFIED_WORN (EXACT PACK)"));
+   assert(strstr(logbuf,"PARTNER_HISTORY: HELD"));assert(strstr(logbuf,"PARTNER_HISTORY: RESUMED"));
+  }else {assert(builds==1&&equips==1);assert(strstr(logbuf,"PARTNER_RESTORE: VERIFIED_WORN (EXACT PACK)"));assert(strstr(logbuf,"PARTNER_HISTORY: HELD"));assert(strstr(logbuf,"PARTNER_HISTORY: RESUMED"));}
+  puts("Accessory transition scenario passed.");return 0;
+ }
  if(lmb_fixture==1)assert(strstr(logbuf,"BRIDGE_DIAGNOSTIC: LMB_SIGNATURES_VERIFIED"));
  if(lmb_fixture>=2){assert(!strstr(logbuf,"BRIDGE_INSTALL: OK"));assert(!builds&&!requests&&!equips);}
  if(darner_fixture==1)assert(strstr(logbuf,"BRIDGE_DIAGNOSTIC: DARNER_SIGNATURES_VERIFIED"));
