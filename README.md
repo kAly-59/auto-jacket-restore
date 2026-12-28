@@ -16,13 +16,6 @@ A small quality-of-life mod for GTA VI that remembers your jacket when you equip
 
 *Gameplay demonstration I recorded with Lucia: the jacket returns automatically after removing body armor.*
 
-<details>
-<summary>Watch the HD gameplay video</summary>
-
-https://github.com/user-attachments/assets/0f67fbe7-f03a-4b77-88e5-0c138b65a7c0
-
-</details>
-
 ## Features
 
 - Automatic restoration of a previously worn jacket.
