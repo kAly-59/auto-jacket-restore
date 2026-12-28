@@ -8,7 +8,7 @@
 A small quality-of-life mod for GTA VI that remembers your jacket when you equip body armor and automatically restores it when you remove the armor. Works for both Jason and Lucia, including your companion when you are together.
 
 > [!IMPORTANT]
-> **AJR and [Jacket Armor Layer (JOA)](https://github.com/kAly-59/jacket-armor-layer) are not compatible with each other.** Choose one mod only. Remove the other mod's DLL from your `mods` folder before starting the game.
+> **AJR and [Jacket Over Armor (JOA)](https://github.com/kAly-59/jacket-over-armor) are not compatible with each other.** Choose one mod only. Remove the other mod's DLL from your `mods` folder before starting the game.
 
 ## See it in action
 
@@ -48,7 +48,7 @@ This is my test setup, not a minimum requirement. AMD GPUs have not yet been tes
 
 1. Close the game and its loader.
 2. Download [`AutoJacketRestore.dll`](https://github.com/kAly-59/auto-jacket-restore/releases/latest/download/AutoJacketRestore.dll) from the [latest release](https://github.com/kAly-59/auto-jacket-restore/releases/latest).
-3. Remove any older Auto Jacket Restore (AJR) and JacketArmorLayer (JOA) DLL and from the loader's mods directory. The two mods are alternatives, do not install both.
+3. Remove any older Auto Jacket Restore (AJR) and Jacket Over Armor (JOA) DLL and from the loader's mods directory. The two mods are alternatives, do not install both.
 4. Start the game normally.
 
 Equip armor while wearing a jacket, then remove the armor. AJR will attempt to restore the previous jacket. You do not need to press a key or switch characters when both protagonists are automatically recognized.
