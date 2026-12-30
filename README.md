@@ -72,4 +72,4 @@ A log named `AutoJacketRestore.log` is written next to the DLL. If reporting an 
 AJR source code is released under the [MIT License](LICENSE). Game imagery and third-party material remain the property of their respective rights holders.
 
 ## Credits
-Thanks to the authors of the [MetaPed research notes](https://kerosene.gg/research/peds/metaped/) used during development.
+Thanks to the authors of the [Kerosene](https://kerosene.gg/research/peds/metaped/) used during development.
