@@ -5,7 +5,6 @@
 ![Version](https://img.shields.io/badge/version-1.2.0-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-555)
 ![Dependencies](https://img.shields.io/badge/VISE-not%20required-success)
-![Tests](https://img.shields.io/badge/mock%20tests-403%2F403-success)
 
 A small quality-of-life mod for GTA VI that remembers your jacket when you equip body armor and automatically restores it when you remove the armor. Works for both Jason and Lucia, including your companion when you are together.
 
