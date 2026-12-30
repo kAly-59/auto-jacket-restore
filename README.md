@@ -3,7 +3,7 @@
 ![Auto Jacket Restore — Jason before, during and after wearing body armor](media/ajr-banner.png)
 
 ![Version](https://img.shields.io/badge/version-1.2.1-blue)
-![Dependencies](https://img.shields.io/badge/VISE-not%20required-success)
+[![Downloads](https://img.shields.io/github/downloads/kAly-59/auto-jacket-restore/total?color=7057a8)](https://github.com/kAly-59/auto-jacket-restore/releases)
 [![Downloads](https://img.shields.io/github/downloads/kAly-59/auto-jacket-restore/total?color=7057a8)](https://github.com/kAly-59/auto-jacket-restore/releases)
 
 A small quality-of-life mod for GTA VI that remembers your jacket when you equip body armor and automatically restores it when you remove the armor. Works for both Jason and Lucia, including your companion when you are together.
