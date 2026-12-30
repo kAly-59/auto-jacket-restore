@@ -13,22 +13,20 @@ Prefer to keep your jacket equipped while wearing body armor? Check out [Armor O
 > [!IMPORTANT]
 > **AJR and [Armor Over Jacket (AOJ)](https://github.com/kAly-59/armor-over-jacket) are not compatible with each other.** Choose one mod only. Remove the other mod's DLL from your `mods` folder before starting the game.
 
-## VISE & Leonidas compatibility
-Supports all jacket variants in VISE & Leonidas Outfitters.
-
 ## See it in action
 ![Lucia equips body armor and her original jacket returns when it is removed](media/lucia-demo.gif)
 
-*Gameplay demonstration I recorded with Lucia: the jacket returns automatically after removing body armor.*
 
 ## Features
-
 - Supports Jason and Lucia, individually or together.
 - Automatic companion detection and independent jacket restoration.
 - Improved handling of character switching, accessory changes and repeated armor changes.
 - Compatible with VISE and Leonida Outfitters jacket.
 - Lightweight, standalone Windows x64 DLL.
 - No VISE dependency or configuration required.
+
+## Compatibility VISE & Leonida Outfitters
+Supports all jacket variants in [VISE](https://github.com/letilav0/VISE) & [Leonidas Outfitters](https://github.com/SirReborn/leonida-outfitters).
 
 ## Compatibility
 | Target | Status |
