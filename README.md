@@ -42,7 +42,6 @@ Supports all jacket variants in [VISE](https://github.com/letilav0/VISE) and [Le
 Using a different loader or game build? Please let me know by [opening an issue](https://github.com/kAly-59/auto-jacket-restore/issues).
 
 ## Installation
-
 1. Close the game and its loader.
 2. Download [`AutoJacketRestore.dll`](https://github.com/kAly-59/auto-jacket-restore/releases/latest/download/AutoJacketRestore.dll) from the [latest release](https://github.com/kAly-59/auto-jacket-restore/releases/latest).
 3. Remove any older AJR DLL or `ArmorOverJacket.dll` from the loader's `mods` directory, then place the new DLL there. Install only one jacket mod.
@@ -50,13 +49,10 @@ Using a different loader or game build? Please let me know by [opening an issue]
 5. A log named `AutoJacketRestore.log` is written next to the DLL. If reporting an issue, include the loader version, affected character, steps to reproduce, and the log.
 
 ## Uninstallation
-
 To uninstall, close the game and delete the DLL from `mods`. A full restart is required when replacing or removing the mod.
 
 ## License
-
 AJR source code is released under the [MIT License](LICENSE).
 
 ## Credits
-
 Thanks to the authors of [Kerosene](https://kerosene.gg/research/peds/metaped/), which I used during development.
