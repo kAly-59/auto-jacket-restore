@@ -135,3 +135,58 @@ for runtime in original darner lmb; do
   echo "PASS: 14 stable observation scenarios on $runtime profile"
 done
 echo 'PASS: 42 stable observation regressions plus 361 previous scenarios; 403 total'
+
+# An interrupted restoration followed by new unknown core categories (weapon/bag
+# transition): retain only original unchanged clothing; reject real changes.
+for runtime in original darner lmb; do
+  case "$runtime" in
+    original) profile_env=(AJR_DARNER_FIXTURE=0 AJR_LMB_FIXTURE=0);;
+    darner) profile_env=(AJR_DARNER_FIXTURE=1 AJR_LMB_FIXTURE=0);;
+    lmb) profile_env=(AJR_DARNER_FIXTURE=0 AJR_LMB_FIXTURE=1);;
+  esac
+  for role in 47 55 69 70; do
+    for fixture in 14 15 16 17; do
+      env "${profile_env[@]}" AJR_RAPID_FIXTURE="$fixture" timeout 20 "$runner" "$dll" "$role" >".build/logs/wardrobe-additions-$runtime-$role-$fixture.log" 2>&1 || { echo "FAIL wardrobe additions $runtime/$role/$fixture"; exit 1; }
+    done
+  done
+  echo "PASS: 16 interrupted restoration / outfit addition scenarios on $runtime profile"
+done
+echo 'PASS: 48 outfit addition regressions plus 403 previous scenarios; 451 total'
+
+# Known accessory removal during a rapid armor cycle, with two distinct
+# negative controls: unknown removed category or changed core item.
+for runtime in original darner lmb; do
+  case "$runtime" in
+    original) profile_env=(AJR_DARNER_FIXTURE=0 AJR_LMB_FIXTURE=0);;
+    darner) profile_env=(AJR_DARNER_FIXTURE=1 AJR_LMB_FIXTURE=0);;
+    lmb) profile_env=(AJR_DARNER_FIXTURE=0 AJR_LMB_FIXTURE=1);;
+  esac
+  for role in 47 55 69 70; do
+    for fixture in 18 19 20 21 22 23; do
+      env "${profile_env[@]}" AJR_RAPID_FIXTURE="$fixture" timeout 20 "$runner" "$dll" "$role" >".build/logs/wardrobe-removal-$runtime-$role-$fixture.log" 2>&1 || { echo "FAIL wardrobe removal $runtime/$role/$fixture"; exit 1; }
+    done
+  done
+  echo "PASS: 24 accessory removal and negative-control cases on $runtime profile"
+done
+echo 'PASS: 72 accessory removal regressions plus 451 previous scenarios; 523 total'
+
+# Category-wide variant coverage: two distinct item IDs, persistent removal
+# and removal followed by reappearance. Exercise each character and runtime.
+for runtime in original darner lmb; do
+  case "$runtime" in
+    original) profile_env=(AJR_DARNER_FIXTURE=0 AJR_LMB_FIXTURE=0);;
+    darner) profile_env=(AJR_DARNER_FIXTURE=1 AJR_LMB_FIXTURE=0);;
+    lmb) profile_env=(AJR_DARNER_FIXTURE=0 AJR_LMB_FIXTURE=1);;
+  esac
+  for role in 47 55 69 70; do
+    for category in BCC9A791 36F78B53 A0D27180 8D150D40 B57E3AA1 BC87A0F7 9BD332FB E193801E ECA1A362 1ED4D745 119F1244 7505EF42 7A4CDFC3 B8F8D0AE; do
+      for variant in 1 257; do
+        fixture=18
+        if [ "$variant" = 257 ]; then fixture=22; fi
+        env "${profile_env[@]}" AJR_RAPID_FIXTURE="$fixture" AJR_REMOVAL_CATEGORY="$category" AJR_REMOVAL_VARIANT="$variant" timeout 20 "$runner" "$dll" "$role" >".build/logs/gear-$runtime-$role-$category-$variant.log" 2>&1 || { echo "FAIL gear variant $runtime/$role/$category/$variant"; exit 1; }
+      done
+    done
+  done
+  echo "PASS: 112 equipment category/variant cases on $runtime profile"
+done
+echo 'PASS: 336 equipment category/variant regressions plus 523 previous scenarios; 859 total'

@@ -26,9 +26,12 @@ $(DLL): $(BUILD)/ajr.o $(BUILD)/hook.o $(BUILD)/libkernel32.a | dist
 	$(LD) $(PEFLAGS) -o $@ $^
 $(BUILD)/mock_loader: tests/mock_loader.c | $(BUILD)
 	$(CC) -O2 $< -o $@
+$(BUILD)/wardrobe_core: tests/wardrobe_core.c src/ajr.c | $(BUILD)
+	$(CC) -O2 -ffunction-sections -fdata-sections -Wl,--gc-sections $< -o $@
 verify: $(DLL)
 	python3 tools/verify_pe.py $(DLL)
-test: verify $(BUILD)/mock_loader
+test: verify $(BUILD)/mock_loader $(BUILD)/wardrobe_core
 	bash tests/run.sh $(DLL) $(BUILD)/mock_loader
+	$(BUILD)/wardrobe_core
 clean:
 	rm -rf $(BUILD) dist

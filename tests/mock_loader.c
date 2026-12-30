@@ -56,6 +56,17 @@ static unsigned calls,builds,residencies,requests,equips,in_dispatch,probe_unsta
 static unsigned female_case(void){return mode==55||mode==66||mode==70||(mode==56&&slept>=20&&slept<40);}
 static uint64_t *slot_ptr(unsigned i){return (uint64_t*)(BASE+slot_rvas[i]);}
 static uint64_t MS fake_run(uint64_t a,uint64_t b,uint64_t c,uint64_t d,uint64_t e,uint64_t f){assert(a==CTX&&b==2&&c==3&&d==4&&e==5&&f==6);calls++;return 0x123456789abcdef0ULL;}
+/* Accessories already worn before the first armor cycle, then removed
+   during the rearmed cycle. Unknown clothing removals must still fail closed. */
+static unsigned removal_category_override,removal_item_variant;
+static int removal_fixture(void){return rapid_fixture>=18&&rapid_fixture<=23;}
+static unsigned removal_category(void){
+ if(removal_category_override)return removal_category_override;
+ return rapid_fixture==19||rapid_fixture==23?0x36F78B53:rapid_fixture==20?0x0F93A781:0xBCC9A791;
+}
+static int removal_present(unsigned cut,unsigned end){
+ return removal_fixture()&&(slept<cut||((rapid_fixture==22||rapid_fixture==23)&&slept>=end));
+}
 static unsigned job_gender(void){if(rapid_fixture==11)return active_equips<2;if(rapid_fixture==13)return 0;return mode==67?(builds==0):mode==68?(builds!=0):female_case();}
 static unsigned char *MS fake_builder(unsigned char *buf,uint32_t item,uint32_t gender,uint32_t pack){assert(item==0x1234abcd&&gender==job_gender()&&pack==(variant_fixture==2?0x12345678:0x44e21c90));builds++;memcpy(buf,&item,4);memcpy(buf+4,&pack,4);buf[8]=(gender<<4)|1;buf[9]=4;buf[10]=3;buf[11]=mode==41?0:255;return buf;}
 static unsigned char MS fake_resident(const unsigned char *buf){assert(buf[0]==0xcd&&buf[1]==0xab&&buf[8]==((rapid_fixture==11?active_equips<2:rapid_fixture==13?0:mode==67?builds==1:mode==68?builds==2:female_case())?0x11:1)&&buf[9]==4&&buf[10]==15&&buf[11]==255);residencies++;if(retry_fixture&&mode>=69)return retry_fixture==4?retry_last_request_build==builds:requests>0;if(retry_fixture==19&&mode==67)return builds==1||requests>0;return mode==45||mode==50?0:mode==47||mode==49?requests>0:1;}
@@ -112,12 +123,15 @@ static int MS ReadProcessMemory(void *proc,const void *ptr,void *out,uint64_t n,
   if(a==0x160230050ULL&&n==8){w=item;memcpy(bytes,&w,4);w=ap==1?0xF8BB65BE:0xB82D0DBA;memcpy(bytes+4,&w,4);goto probe_read_done;}
   if(a>=0x160240000ULL&&a<0x16024002cULL){uint32_t fields[11]={item,0x44e21c90,0x44e21c90,ap==1?0xF8BB65BE:0xB82D0DBA};unsigned off=a-0x160240000ULL;memcpy(bytes,(unsigned char*)fields+off,n);goto probe_read_done;}
  }
- if(((rapid_fixture==7||rapid_fixture==8||rapid_fixture==9||rapid_fixture==12)&&mode>=69)||(rapid_fixture==11&&mode==67)){
+ if(((rapid_fixture==7||rapid_fixture==8||rapid_fixture==9||rapid_fixture==12||(rapid_fixture>=14&&rapid_fixture<=17)||removal_fixture())&&mode>=69)||(rapid_fixture==11&&mode==67)){
   unsigned ap=slept<25?0:slept<30?1:rapid_fixture==12?2:slept<(rapid_fixture==11?36:34)?2:slept<(rapid_fixture==11?40:38)?1:2;
   int gear=ap!=2||(rapid_fixture==11?active_equips>=2:equips>=(rapid_fixture==12?1:2));
-  if(a==0x160030800ULL+0x160&&n==4){w=gear?2:1;memcpy(bytes,&w,4);goto probe_read_done;}
+  int extra=(rapid_fixture>=14&&rapid_fixture<=17&&slept>=36&&(rapid_fixture!=15||slept<38))||removal_present(36,38);
+  if(a==0x160030800ULL+0x160&&n==4){w=(gear?2:1)+extra;memcpy(bytes,&w,4);goto probe_read_done;}
+  if(extra&&a==(gear?0x160220050ULL:0x160220028ULL)&&n==8){v=0x160260000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
+  if(extra&&a==0x160260050ULL&&n==8){w=0x43212345+(removal_fixture()?removal_item_variant:0);memcpy(bytes,&w,4);w=removal_fixture()?removal_category():rapid_fixture==17?0x34596CE1:0x0F93A781;memcpy(bytes+4,&w,4);goto probe_read_done;}
   if(a==0x160220000ULL&&n==8){v=0x160270000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
-  if(a==0x160270050ULL&&n==8){w=((rapid_fixture==8&&slept>=34)||(rapid_fixture==9&&slept>=36))?0x81:0x80;memcpy(bytes,&w,4);w=0x34596CE1;memcpy(bytes+4,&w,4);goto probe_read_done;}
+  if(a==0x160270050ULL&&n==8){w=(((rapid_fixture==16||rapid_fixture==21)&&slept>=36)||(rapid_fixture==8&&slept>=34)||(rapid_fixture==9&&slept>=36))?0x81:0x80;memcpy(bytes,&w,4);w=removal_fixture()?0xBD42380E:0x34596CE1;memcpy(bytes+4,&w,4);goto probe_read_done;}
   if(a==0x160220028ULL&&n==8&&gear){v=0x160230000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
   if(a==0x160220030ULL&&n==8&&gear){v=0x160240000ULL;memcpy(bytes,&v,8);goto probe_read_done;}
   if(a==0x160230050ULL&&n==8){w=ap==0||ap==2?0x1234abcd:0x4567abcd;memcpy(bytes,&w,4);w=ap==1?0xF8BB65BE:0xB82D0DBA;memcpy(bytes+4,&w,4);goto probe_read_done;}
@@ -256,6 +270,9 @@ static int MS ReadProcessMemory(void *proc,const void *ptr,void *out,uint64_t n,
  else if(a==0x160010000ULL+2*(77+0x12)){h=1;memcpy(bytes,&h,2);}
  else if(a==0x160020000ULL+0x120){v=0x160030000ULL;memcpy(bytes,&v,8);}
  else if(a==0x160020000ULL+0x128){v=0x400;memcpy(bytes,&v,8);}
+ else if(mode<57&&((rapid_fixture>=14&&rapid_fixture<=17&&slept>=16&&(rapid_fixture!=15||slept<18))||removal_present(16,18))&&a==0x160030400ULL+0x160){w=(phase==2&&!worn?1:2)+1;memcpy(bytes,&w,4);}
+ else if(mode<57&&((rapid_fixture>=14&&rapid_fixture<=17&&slept>=16&&(rapid_fixture!=15||slept<18))||removal_present(16,18))&&a==(phase==2&&!worn?0x160040028ULL:0x160040050ULL)&&n==8){v=0x160270000ULL;memcpy(bytes,&v,8);}
+ else if(((rapid_fixture>=14&&rapid_fixture<=17)||removal_fixture())&&mode<57&&a==0x160270050ULL&&n==8){w=0x43212345+(removal_fixture()?removal_item_variant:0);memcpy(bytes,&w,4);w=removal_fixture()?removal_category():rapid_fixture==17?0x34596CE1:0x0F93A781;memcpy(bytes+4,&w,4);}
  else if(a==0x160030400ULL+0x160){w=(rapid_fixture==6&&phase==1&&slept>=14)?3:phase==2&&mode!=24&&mode!=25&&!(mode==49&&requests)&&!(worn)?1:2;memcpy(bytes,&w,4);}
  else if(a==0x160030400ULL+0x168){v=0x160040000ULL;memcpy(bytes,&v,8);}
  else if(a==0x160040000ULL){v=0x160050000ULL;memcpy(bytes,&v,8);}
@@ -266,7 +283,7 @@ static int MS ReadProcessMemory(void *proc,const void *ptr,void *out,uint64_t n,
  }
  else if(a==0x160040028ULL){v=0x160050100ULL;memcpy(bytes,&v,8);}
  else if(a==0x160040030ULL){v=0x160060000ULL;memcpy(bytes,&v,8);}
- else if(a==0x160050050ULL){w=((rapid_fixture==2&&slept>=14)||(rapid_fixture==10&&slept>=16))?0x81:0x80;memcpy(bytes,&w,4);w=0x34596CE1;memcpy(bytes+4,&w,4);}
+ else if(a==0x160050050ULL){w=(((rapid_fixture==16||rapid_fixture==21)&&slept>=16)||(rapid_fixture==2&&slept>=14)||(rapid_fixture==10&&slept>=16))?0x81:0x80;memcpy(bytes,&w,4);w=removal_fixture()?0xBD42380E:0x34596CE1;memcpy(bytes+4,&w,4);}
  else if(a==0x160050150ULL){w=phase==0|| (phase==2&&(mode==24||(worn)))?0x1234abcd:phase==2&&mode==25?0x33333333:0x4567abcd;memcpy(bytes,&w,4);w=phase==0||phase==2?0xB82D0DBA:0xF8BB65BE;memcpy(bytes+4,&w,4);}
  else if(mode>=11&&a==0x160050100ULL&&n==64){bytes[0]=0x42;}
  else if(mode>=11&&a==0x160050140ULL&&n==64){w=phase==0?0x1234abcd:0x4567abcd;memcpy(bytes+16,&w,4);w=phase==0?0xB82D0DBA:0xF8BB65BE;memcpy(bytes+20,&w,4);}
@@ -311,7 +328,7 @@ static uint16_t u16(const unsigned char *p){uint16_t v;memcpy(&v,p,2);return v;}
 static uint32_t u32(const unsigned char *p){uint32_t v;memcpy(&v,p,4);return v;}
 static uint64_t u64(const unsigned char *p){uint64_t v;memcpy(&v,p,8);return v;}
 int main(int argc,char **argv){
- assert(argc==3||argc==4); mode=atoi(argv[2]);const char *profile=getenv("AJR_DARNER_FIXTURE");if(profile)darner_fixture=atoi(profile);profile=getenv("AJR_LMB_FIXTURE");if(profile)lmb_fixture=atoi(profile);profile=getenv("AJR_CONFLICT_FIXTURE");if(profile)conflict_fixture=atoi(profile);profile=getenv("AJR_VARIANT_FIXTURE");if(profile)variant_fixture=atoi(profile);profile=getenv("AJR_LATE_PROFILE_FIXTURE");if(profile)late_profile_fixture=atoi(profile);profile=getenv("AJR_COMMON_FIXTURE");if(profile)common_fixture=atoi(profile);profile=getenv("AJR_ACCESSORY_FIXTURE");if(profile)accessory_fixture=atoi(profile);profile=getenv("AJR_RETRY_FIXTURE");if(profile)retry_fixture=atoi(profile);profile=getenv("AJR_RAPID_FIXTURE");if(profile)rapid_fixture=atoi(profile);profile=getenv("AJR_OBSERVATION_FIXTURE");if(profile)observation_fixture=atoi(profile);if(argc==4)late_start=atoi(argv[3]);if(mode==61){mode=47;transient_run=1;late_start=400;}setup();FILE *f=fopen(argv[1],"rb");assert(f);fseek(f,0,SEEK_END);long n=ftell(f);rewind(f);unsigned char *b=malloc(n);assert(fread(b,1,n,f)==n);fclose(f);
+ assert(argc==3||argc==4); mode=atoi(argv[2]);const char *profile=getenv("AJR_DARNER_FIXTURE");if(profile)darner_fixture=atoi(profile);profile=getenv("AJR_LMB_FIXTURE");if(profile)lmb_fixture=atoi(profile);profile=getenv("AJR_CONFLICT_FIXTURE");if(profile)conflict_fixture=atoi(profile);profile=getenv("AJR_VARIANT_FIXTURE");if(profile)variant_fixture=atoi(profile);profile=getenv("AJR_LATE_PROFILE_FIXTURE");if(profile)late_profile_fixture=atoi(profile);profile=getenv("AJR_COMMON_FIXTURE");if(profile)common_fixture=atoi(profile);profile=getenv("AJR_ACCESSORY_FIXTURE");if(profile)accessory_fixture=atoi(profile);profile=getenv("AJR_RETRY_FIXTURE");if(profile)retry_fixture=atoi(profile);profile=getenv("AJR_RAPID_FIXTURE");if(profile)rapid_fixture=atoi(profile);profile=getenv("AJR_REMOVAL_CATEGORY");if(profile)removal_category_override=(unsigned)strtoul(profile,0,16);profile=getenv("AJR_REMOVAL_VARIANT");if(profile)removal_item_variant=(unsigned)strtoul(profile,0,10);profile=getenv("AJR_OBSERVATION_FIXTURE");if(profile)observation_fixture=atoi(profile);if(argc==4)late_start=atoi(argv[3]);if(mode==61){mode=47;transient_run=1;late_start=400;}setup();FILE *f=fopen(argv[1],"rb");assert(f);fseek(f,0,SEEK_END);long n=ftell(f);rewind(f);unsigned char *b=malloc(n);assert(fread(b,1,n,f)==n);fclose(f);
  unsigned char *p=b+u32(b+0x3c);assert(u32(p)==0x4550 && u16(p+4)==0x8664);
  unsigned char *o=p+24;assert(u16(o)==0x20b);
  unsigned size=u32(o+56);unsigned char *m=mmap(0,size,PROT_READ|PROT_WRITE|PROT_EXEC,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);assert(m!=MAP_FAILED);
@@ -343,7 +360,8 @@ int main(int argc,char **argv){
   puts("Stable observation scenario passed.");return 0;
  }
  if(rapid_fixture){
-  if(rapid_fixture==2||rapid_fixture==3||rapid_fixture==4||rapid_fixture==8||rapid_fixture==9||rapid_fixture==10){assert(builds==1&&equips==1);assert(!strstr(logbuf,"RESTORE: VERIFIED_WORN"));}
+  if(rapid_fixture==20||rapid_fixture==21||rapid_fixture==16||rapid_fixture==17||rapid_fixture==2||rapid_fixture==3||rapid_fixture==4||rapid_fixture==8||rapid_fixture==9||rapid_fixture==10){assert(builds==1&&equips==1);assert(!strstr(logbuf,"RESTORE: VERIFIED_WORN"));}
+  else if(rapid_fixture==14||rapid_fixture==15||rapid_fixture==18||rapid_fixture==19||rapid_fixture==22||rapid_fixture==23){assert(builds==2&&equips==2);assert(strstr(logbuf,mode>=69?"PARTNER_RESTORE: VERIFIED_WORN (EXACT PACK)":"RESTORE: VERIFIED_WORN (EXACT PACK)"));assert(strstr(logbuf,"WARDROBE_MEMORY: REARMED"));}
   else if(rapid_fixture==11){assert(active_equips==2&&partner_equips==1&&builds==3&&equips==3);assert(strstr(logbuf,"PARTNER_RESTORE: VERIFIED_WORN (EXACT PACK)"));assert(strstr(logbuf,"WARDROBE_MEMORY: ACTIVE_JACKET_RECOVERED"));assert(strstr(logbuf,"WARDROBE_MEMORY: PARTNER_JACKET_RECOVERED"));}
   else if(rapid_fixture==12||rapid_fixture==13){assert(builds==1&&equips==1);assert(strstr(logbuf,rapid_fixture==12?"WARDROBE_MEMORY: ACTIVE_JACKET_RECOVERED":"WARDROBE_MEMORY: PARTNER_JACKET_RECOVERED"));assert(strstr(logbuf,"RESTORE: VERIFIED_WORN (EXACT PACK)"));}
   else {assert(builds==(rapid_fixture==5?3:2)&&equips==builds);assert(strstr(logbuf,"RESTORE: VERIFIED_WORN (EXACT PACK)"));assert(strstr(logbuf,"WARDROBE_MEMORY: REARMED"));}

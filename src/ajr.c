@@ -1,4 +1,4 @@
-/* Auto Jacket Restore 1.2.0: shared identity-bound armor-cycle wardrobe memory. */
+/* Auto Jacket Restore 1.2.1: shared identity-bound armor-cycle wardrobe memory. */
 typedef unsigned long long U64; typedef unsigned int U32; typedef unsigned short U16; typedef unsigned char U8; typedef void *H; typedef int BOOL; typedef U64 SIZE;
 #define MS __attribute__((ms_abi))
 extern U32 MS GetModuleFileNameW(H,U16*,U32);
@@ -570,11 +570,36 @@ static int restore_validated(H f,const struct Outfit*t,const struct Piece*p,cons
 struct WardrobeCore {U32 cat,item;};
 struct WardrobeMemory {
  U64 ped,model;U32 ecs,body,role,last_seen,off_until,removed_tick,core_n;
- U8 valid,armor_on;struct Piece piece;struct WardrobeCore core[MAX_PARTS];
+ U8 valid,armor_on,extra_count;struct Piece piece;struct WardrobeCore core[MAX_PARTS];
 };
 static struct WardrobeMemory wardrobe_memory[2];
 static int active_from_memory,partner_from_memory;
-static int wardrobe_accessory(U32 cat){return cat==0xD49A5421u||cat==0x9925C067u||cat==0xAA762282u||cat==0xBF718B3Au;}
+/* Documented MetaPed gear categories (JOAAT of category names).
+   Match category, not item ID: variants share the same category.
+   The 2026-12-30 session identified headphones and bag straps.
+   Keep the existing accessory list and add explicit headgear, bags and
+   carrying equipment; unknown categories are intentionally not exempted. */
+static int wardrobe_accessory(U32 cat){
+ switch(cat){
+  case 0xD49A5421u: case 0x9925C067u: case 0xAA762282u: case 0xBF718B3Au: /* previous */
+  case 0xBCC9A791u: /* headphones */
+  case 0x36F78B53u: /* bagstraps */
+  case 0xA0D27180u: /* backpacks */
+  case 0x8D150D40u: /* handbags */
+  case 0xB57E3AA1u: /* dufflebags */
+  case 0xBC87A0F7u: /* slings */
+  case 0x9BD332FBu: /* holstersshoulder */
+  case 0xE193801Eu: /* holstersleg */
+  case 0xECA1A362u: /* holstersarm */
+  case 0x1ED4D745u: /* parachutes */
+  case 0x119F1244u: /* helmets */
+  case 0x7505EF42u: /* masks */
+  case 0x7A4CDFC3u: /* goggles */
+  case 0xB8F8D0AEu: /* bandanas */
+   return 1;
+  default:return 0;
+ }
+}
 static int wardrobe_core_piece(U32 cat){return !armor(cat)&&!jacket(cat)&&!wardrobe_accessory(cat);}
 static int wardrobe_id(const struct WardrobeMemory*w,U64 ped,U32 ecs,U64 model,U32 body){return w->valid&&w->ped==ped&&w->ecs==ecs&&w->model==model&&w->body==body;}
 static void wardrobe_forget(U64 ped,U32 ecs,U64 model,U32 body){for(U32 i=0;i<2;i++)if(wardrobe_id(&wardrobe_memory[i],ped,ecs,model,body))wardrobe_memory[i].valid=0;}
@@ -588,13 +613,29 @@ static struct WardrobeMemory*wardrobe_find(const struct Outfit*t){
  }
  return 0;
 }
-static int wardrobe_match_core(H f,const struct WardrobeMemory*w,const struct Outfit*t){
- U32 n=0;for(U32 i=0;i<t->n;i++)if(wardrobe_core_piece(t->part[i].cat)){
-  if(n>=w->core_n||w->core[n].cat!=t->part[i].cat||w->core[n].item!=t->part[i].item){
-   logtext(f,"WARDROBE_MEMORY: CORE_DIFFERENCE old_cat=");hex(f,n<w->core_n?w->core[n].cat:0,8);logtext(f," new_cat=");hex(f,t->part[i].cat,8);logtext(f,"\r\n");return 0;
-  }n++;
+/* A weapon/bag transition can insert new categories into the sorted outfit
+   without replacing any original clothing. Compare the original pairs as
+   a subsequence and reject missing, replaced or duplicate original categories.
+   Limit unknown additions to four, matching the observed session transition.
+   Never change the remembered jacket or its identity on this path. */
+#define WARDROBE_EXTRA_LIMIT 4u
+static int wardrobe_match_core(H f,struct WardrobeMemory*w,const struct Outfit*t){
+ U32 n=0,extra=0,last_extra_cat=0;
+ for(U32 i=0;i<t->n;i++)if(wardrobe_core_piece(t->part[i].cat)){
+  U32 cat=t->part[i].cat,item=t->part[i].item;
+  if(n<w->core_n&&w->core[n].cat==cat&&w->core[n].item==item){n++;continue;}
+  if((n<w->core_n&&cat>=w->core[n].cat)||(n&&cat==w->core[n-1].cat)||
+     (extra&&cat==last_extra_cat)||!item||extra>=WARDROBE_EXTRA_LIMIT){
+   logtext(f,"WARDROBE_MEMORY: CORE_DIFFERENCE old_cat=");hex(f,n<w->core_n?w->core[n].cat:0,8);logtext(f," new_cat=");hex(f,cat,8);logtext(f,"\r\n");return 0;
+  }
+  extra++;last_extra_cat=cat;
  }
- return n&&n==w->core_n;
+ if(!n||n!=w->core_n){logtext(f,"WARDROBE_MEMORY: CORE_PIECE_MISSING\r\n");return 0;}
+ if(extra!=w->extra_count){
+  if(extra){logtext(f,"WARDROBE_MEMORY: CORE_ADDITIONS_PRESERVED count=");hex(f,extra,4);logtext(f,"\r\n");}
+  w->extra_count=(U8)extra;
+ }
+ return 1;
 }
 static int wardrobe_has_outer(const struct Outfit*t){for(U32 i=0;i<t->n;i++)if(jacket(t->part[i].cat))return 1;return 0;}
 static struct WardrobeMemory*wardrobe_follow(H f,const struct Outfit*t){
@@ -624,7 +665,7 @@ static void wardrobe_remember(const struct Outfit*t,const struct Piece*p){
  }
  if(!w){w=wardrobe_memory[0].last_seen<=wardrobe_memory[1].last_seen?&wardrobe_memory[0]:&wardrobe_memory[1];}
  w->valid=1;w->ped=t->ped;w->ecs=t->ecs;w->model=t->model;w->body=t->body_field;w->role=role;w->last_seen=tick;
- w->armor_on=hasarmor(t);w->off_until=w->armor_on?0:tick+WARDROBE_OFF_TICKS;w->removed_tick=0;w->core_n=0;copy(&w->piece,p,sizeof *p);
+ w->armor_on=hasarmor(t);w->off_until=w->armor_on?0:tick+WARDROBE_OFF_TICKS;w->removed_tick=0;w->core_n=0;w->extra_count=0;copy(&w->piece,p,sizeof *p);
  for(U32 i=0;i<t->n;i++)if(wardrobe_core_piece(t->part[i].cat)){w->core[w->core_n].cat=t->part[i].cat;w->core[w->core_n++].item=t->part[i].item;}
 }
 static int wardrobe_recover_active(H f,const struct Outfit*t,const struct WardrobeMemory*w){
@@ -840,7 +881,7 @@ static void partner_probe(H f,U64 game,int slot,const struct Outfit *current){
   copy(&probe_last,&probe_b,sizeof probe_last);probe_readable=1;
  }
 }
-/* Only the accessory categories already validated by AOJ may differ on a retry.
+/* Only explicitly recognized accessory categories may differ on a retry.
    The original full-snapshot equality check remains in every actual equip callback. */
 static int retry_accessory(U32 cat){return wardrobe_accessory(cat);}
 static void retry_core_difference(H f,const struct Piece*a,const struct Piece*b){
@@ -930,7 +971,7 @@ static void partner_restore_tick(H f,U64 game,int slot,const struct Outfit*activ
  partner_previous_armor=now;
 }
 static U32 MS worker(H self){H pinned=0;if(!GetModuleHandleExW(5,(const U16*)(U64)worker,&pinned))return 0;U32 n=GetModuleFileNameW(self,path,2048),start=0;if(!n||n>=2048)return 0;for(U32 i=0;i<n;i++)if(path[i]=='\\'||path[i]=='/')start=i+1;if(start+sizeof(logname)/2>2048)return 0;for(U32 i=0;i<sizeof(logname)/2;i++)path[start+i]=logname[i];H f=CreateFileW(path,0x40000000,1,0,2,0x80,0);if(f==(H)-1)return 0;
- logtext(f,"Auto Jacket Restore v1.2.0 (x64)\r\nKnown profiles: VODKA 0.9.2 / VODKA Continued / Darner / LMB (capability detection, no loader-name gate)\r\nGame hooks: 4 verified vtable slots only; Game writes: guarded single-piece equip\r\nWaiting for game image...\r\n");U64 game=0;for(U32 i=0;i<30;i++){if(conflict_detected(f))goto end;game=find_image();if(game)break;Sleep(2000);}if(!game){logtext(f,"Game image not found.\r\n");goto end;}
+ logtext(f,"Auto Jacket Restore v1.2.1 (x64)\r\nKnown profiles: VODKA 0.9.2 / VODKA Continued / Darner / LMB (capability detection, no loader-name gate)\r\nGame hooks: 4 verified vtable slots only; Game writes: guarded single-piece equip\r\nWaiting for game image...\r\n");U64 game=0;for(U32 i=0;i<30;i++){if(conflict_detected(f))goto end;game=find_image();if(game)break;Sleep(2000);}if(!game){logtext(f,"Game image not found.\r\n");goto end;}
  if(!check(f,game,0x05172940,player_sig,sizeof player_sig,"Player worker")||!check(f,game,0x00FE83B0,meta,sizeof meta,"MetaPed resolver"))goto end;
  int slot=get_slot(game);if(slot<0){logtext(f,"MetaPed layout could not be decoded.\r\n");dump(f,game,0x00FE83B0,96,"MetaPed getter bytes");goto end;}logtext(f,"MetaPed component slot: ");hex(f,slot,2);logtext(f,"\r\n");game_base=game;metaped_slot=slot;equip_fingerprints(f,game);dispatch_evidence(f,game);logtext(f,"Waiting for active player (session-long)...\r\n");
  /* Keep the 0.5.2 snapshot and equality checks intact. A menu or slow
