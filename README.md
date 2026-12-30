@@ -14,7 +14,7 @@ Prefer to keep your jacket equipped while wearing body armor? Check out [Armor O
 > **AJR and [Armor Over Jacket (AOJ)](https://github.com/kAly-59/armor-over-jacket) are not compatible with each other.** Choose one mod only. Remove the other mod's DLL from your `mods` folder before starting the game.
 
 ## VISE & Leonidas compatibility
-Supports all jacket variants in VISE & Leonidas Ouftitters.
+Supports all jacket variants in VISE & Leonidas Outfitters.
 
 ## See it in action
 ![Lucia equips body armor and her original jacket returns when it is removed](media/lucia-demo.gif)
@@ -34,9 +34,9 @@ Supports all jacket variants in VISE & Leonidas Ouftitters.
 | Target | Status |
 | --- | --- |
 | Tequila v1.0.0 | Tested in-game |
-| VODKA Continued v1.1.3 | 	Expected to work based on earlier ARJ tests. Not retested with v1.2.0 |
-| LARP More Better (LMB) v0.9.1 | Expected to work based on earlier ARJ tests. Not retested with v1.2.0 |
-| Darner v2026.12.27.01 | Expected to work based on earlier ARJ tests. Not retested with v1.2.0 |
+| VODKA Continued v1.1.3 | 	Expected to work based on earlier AJR tests. Not retested with v1.2.0 |
+| LARP More Better (LMB) v0.9.1 | Expected to work based on earlier AJR tests. Not retested with v1.2.0 |
+| Darner v2026.12.27.01 | Expected to work based on earlier AJR tests. Not retested with v1.2.0 |
 | Other game builds or loaders | Not yet verified |
 
 Using a different loader or game build? If AJR works for you or you would like support for a specific version, please let me know by [opening an issue](https://github.com/kAly-59/auto-jacket-restore/issues).
