@@ -38,13 +38,6 @@ Supports all jacket variants in [VISE](https://github.com/letilav0/VISE) & [Leon
 
 Using a different loader or game build? please let me know by [opening an issue](https://github.com/kAly-59/auto-jacket-restore/issues).
 
-### Tested hardware
-- CPU: AMD Ryzen 5 5600
-- GPU: NVIDIA GeForce RTX 5070 (12 GB VRAM)
-- OS: Windows 11
-
-This is my test setup, not a minimum requirement. AMD GPUs have not yet been tested by me. Compatibility reports for other hardware are welcome.
-
 ## Installation
 1. Close the game and its loader.
 2. Download [`AutoJacketRestore.dll`](https://github.com/kAly-59/auto-jacket-restore/releases/latest/download/AutoJacketRestore.dll) from the [latest release](https://github.com/kAly-59/auto-jacket-restore/releases/latest).
