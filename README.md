@@ -1,5 +1,3 @@
-# Auto Jacket Restore (AJR)
-
 ![Auto Jacket Restore — Jason before, during and after wearing body armor](media/ajr-banner.png)
 
 <p align="center">
@@ -26,7 +24,7 @@ Prefer to keep your jacket equipped while wearing body armor? Check out [Armor O
 - Lightweight, standalone Windows x64 DLL.
 - No VISE dependency or configuration required.
 
-## Compatibility VISE & Leonida Outfitters
+## Mods Compatibility VISE & Leonida Outfitters
 Supports all jacket variants in [VISE](https://github.com/letilav0/VISE) & [Leonidas Outfitters](https://github.com/SirReborn/leonida-outfitters).
 
 ## Compatibility
@@ -38,7 +36,7 @@ Supports all jacket variants in [VISE](https://github.com/letilav0/VISE) & [Leon
 | Darner v2026.12.27.01 | Expected to work based on earlier AJR tests. Not retested with v1.2.1 |
 | Other game builds or loaders | Not yet verified |
 
-Using a different loader or game build? If AJR works for you or you would like support for a specific version, please let me know by [opening an issue](https://github.com/kAly-59/auto-jacket-restore/issues).
+Using a different loader or game build? please let me know by [opening an issue](https://github.com/kAly-59/auto-jacket-restore/issues).
 
 ### Tested hardware
 - CPU: AMD Ryzen 5 5600
@@ -52,23 +50,13 @@ This is my test setup, not a minimum requirement. AMD GPUs have not yet been tes
 2. Download [`AutoJacketRestore.dll`](https://github.com/kAly-59/auto-jacket-restore/releases/latest/download/AutoJacketRestore.dll) from the [latest release](https://github.com/kAly-59/auto-jacket-restore/releases/latest).
 3. Remove any older AJR DLL, `ArmorOverJacket.dll` from the loader's `mods` directory. Install only one jacket mod.
 4. Start the game normally.
+5. A log named `AutoJacketRestore.log` is written next to the DLL. If reporting an issue, include the loader version, affected character, steps to reproduce, and the log.
 
-Equip armor while wearing a jacket, then remove the armor. AJR will attempt to restore the previous jacket. You do not need to press a key or switch characters when both protagonists are automatically recognized.
-
+## Desintalation
 To uninstall, close the game and delete the DLL from `mods`. A full restart is required when replacing or removing the mod.
 
-## Behavior and limitations
-AJR restores one eligible outer clothing piece per character. Companion detection uses validated model identities and skips ambiguous candidates. An explicit switch can reacquire an otherwise unrecognized companion. If another jacket is already present, the player or outfit has changed, the clothing record is ambiguous, or the game rejects the operation, AJR skips the restore. A brief transition can take several seconds if the clothing asset needs to load. Outfits with multiple outer pieces may be skipped. Very fast clothing transitions may occur between polling samples.
-
-A log named `AutoJacketRestore.log` is written next to the DLL. If reporting an issue, include the loader version, affected character, steps to reproduce, and the log. Review the log before sharing it.
-
-## Development
-- [Build instructions](docs/BUILD.md)
-- [Validation and known limits](docs/VALIDATION.md)
-- [Changelog](CHANGELOG.md)
-
 ## License
-AJR source code is released under the [MIT License](LICENSE). Game imagery and third-party material remain the property of their respective rights holders.
+AJR source code is released under the [MIT License](LICENSE).
 
 ## Credits
 Thanks to the authors of the [Kerosene](https://kerosene.gg/research/peds/metaped/) used during development.
