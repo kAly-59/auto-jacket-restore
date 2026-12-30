@@ -27,17 +27,15 @@ Supports all jacket variants in VISE & Leonidas Ouftitters.
 - Automatic companion identification and independent restoration for Jason and Lucia, without switching characters.
 - Handles both characters removing armor at the same time.
 - Improved jacket restoration during accessory changes, rapid armor changes and character switching.
-- Session-long monitoring with a 500 ms polling interval.
-- Guarded restoration through the game's script context, with engine and outfit validation.
 - Single DLL installation.
 
 ## Compatibility
 | Target | Status |
 | --- | --- |
-| VODKA Continued v1.1.3 | Tested in-game |
-| LARP More Better (LMB) v0.9.1 | Tested in-game |
-| Tequila v0.8.1 | Tested in-game |
-| Darner v2026.12.27.01 | Compatible (tested with v1.1.1; not retested on v1.2.0) |
+| Tequila v1.0.0 | Tested in-game |
+| VODKA Continued v1.1.3 | 	Expected to work based on earlier ARJ tests. Not retested with v1.2.0 |
+| LARP More Better (LMB) v0.9.1 | Expected to work based on earlier ARJ tests. Not retested with v1.2.0 |
+| Darner v2026.12.27.01 | Expected to work based on earlier ARJ tests. Not retested with v1.2.0) |
 | Other game builds or loaders | Not yet verified |
 
 Using a different loader or game build? If AJR works for you or you would like support for a specific version, please let me know by [opening an issue](https://github.com/kAly-59/auto-jacket-restore/issues).
