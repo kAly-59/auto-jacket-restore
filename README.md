@@ -22,11 +22,12 @@ Supports all jacket variants in VISE & Leonidas Ouftitters.
 *Gameplay demonstration I recorded with Lucia: the jacket returns automatically after removing body armor.*
 
 ## Features
-- Automatic restoration of a previously worn jacket.
-- Automatic companion identification and independent restoration for Jason and Lucia, without switching characters.
-- Handles both characters removing armor at the same time.
-- Improved jacket restoration during accessory changes, rapid armor changes and character switching.
-- Single DLL installation.
+-Supports Jason and Lucia, individually or together.
+-Automatic companion detection and independent jacket restoration.
+-Improved handling of character switching, accessory changes and repeated armor changes.
+-Compatible with VISE and Leonida Outfitters jacket variants tested in-game.
+-Lightweight, standalone Windows x64 DLL.
+-No VISE dependency or configuration required.
 
 ## Compatibility
 | Target | Status |
