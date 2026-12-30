@@ -26,7 +26,7 @@ Supports all jacket variants in VISE & Leonidas Ouftitters.
 - Supports Jason and Lucia, individually or together.
 - Automatic companion detection and independent jacket restoration.
 - Improved handling of character switching, accessory changes and repeated armor changes.
-- Compatible with VISE and Leonida Outfitters jacket variants tested in-game.
+- Compatible with VISE and Leonida Outfitters jacket.
 - Lightweight, standalone Windows x64 DLL.
 - No VISE dependency or configuration required.
 
