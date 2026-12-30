@@ -14,6 +14,9 @@ Prefer to keep your jacket equipped while wearing body armor? Check out [Armor O
 > [!IMPORTANT]
 > **AJR and [Armor Over Jacket (AOJ)](https://github.com/kAly-59/armor-over-jacket) are not compatible with each other.** Choose one mod only. Remove the other mod's DLL from your `mods` folder before starting the game.
 
+## VISE compatibility
+Supports all 12 standard Body Armor variants in VISE 1.2.0 (8 for Jason and 4 for Lucia). VISE is optional.
+
 ## See it in action
 
 ![Lucia equips body armor and her original jacket returns when it is removed](media/lucia-demo.gif)
