@@ -22,6 +22,7 @@ Supports all jacket variants in VISE & Leonidas Ouftitters.
 *Gameplay demonstration I recorded with Lucia: the jacket returns automatically after removing body armor.*
 
 ## Features
+
 -Supports Jason and Lucia, individually or together.
 -Automatic companion detection and independent jacket restoration.
 -Improved handling of character switching, accessory changes and repeated armor changes.
