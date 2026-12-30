@@ -19,6 +19,7 @@ Supports all jacket variants in VISE & Leonidas Ouftitters.
 
 ## See it in action
 ![Lucia equips body armor and her original jacket returns when it is removed](media/lucia-demo.gif)
+
 *Gameplay demonstration I recorded with Lucia: the jacket returns automatically after removing body armor.*
 
 ## Features
