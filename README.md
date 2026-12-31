@@ -33,8 +33,8 @@ Supports all jacket variants in [VISE](https://github.com/letilav0/VISE) and [Le
 
 | Target | Status |
 | --- | --- |
-| Tequila v1.0.0 | **Tested in-game** |
-| VODKA Continued v1.1.3 | Expected to work based on earlier AJR tests. Not retested with v1.2.1 |
+| Tequila v1.1.0 | **Tested in-game** |
+| VODKA Continued v1.1.5 | **Tested in-game**  |
 | LARP More Better (LMB) v0.9.1 | Expected to work based on earlier AJR tests. Not retested with v1.2.1 |
 | Darner v2026.12.27.01 | Expected to work based on earlier AJR tests. Not retested with v1.2.1 |
 | Other game builds or loaders | Not yet verified |
