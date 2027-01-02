@@ -29,6 +29,12 @@ Prefer to keep your jacket equipped while wearing body armor? Check out [Armor O
 
 Supports all jacket variants in [VISE](https://github.com/letilav0/VISE) and [Leonida Outfitters](https://github.com/SirReborn/leonida-outfitters).
 
+## Optional VISE plugin
+
+If the police are looking for your outfit when you remove body armor, AJR can wait until the clothing alert clears before restoring your jacket. Wanted stars alone won’t delay restoration.
+
+**VISE is optional.** For this feature, install VISE and extract [`AutoJacketRestore-VISE.zip`](https://github.com/kAly-59/auto-jacket-restore/releases/latest/download/AutoJacketRestore-VISE.zip) into your loader’s folder with the game closed. Merge `mods` and `plugins`. The ZIP includes the standalone DLL and `plugins/AJR-ClothingGuard.asi`. Remove the ASI to return to the usual behavior.
+
 ## Compatibility
 
 | Target | Status |
@@ -40,12 +46,6 @@ Supports all jacket variants in [VISE](https://github.com/letilav0/VISE) and [Le
 | Other game builds or loaders | Not yet verified |
 
 Using a different loader or game build? Please let me know by [opening an issue](https://github.com/kAly-59/auto-jacket-restore/issues).
-
-## Optional VISE plugin
-
-If the police are looking for your outfit when you remove body armor, AJR can wait until the clothing alert clears before restoring your jacket. Wanted stars alone won’t delay restoration.
-
-**VISE is optional.** For this feature, install VISE and extract [`AutoJacketRestore-VISE.zip`](https://github.com/kAly-59/auto-jacket-restore/releases/latest/download/AutoJacketRestore-VISE.zip) into your loader’s folder with the game closed. Merge `mods` and `plugins`. The ZIP includes the standalone DLL and `plugins/AJR-ClothingGuard.asi`. Remove the ASI to return to the usual behavior.
 
 ## Installation (standalone)
 1. Close the game and its loader.
