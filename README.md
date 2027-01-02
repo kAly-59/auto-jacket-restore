@@ -1,7 +1,7 @@
 ![Auto Jacket Restore — Jason before, during and after wearing body armor](media/ajr-banner.png)
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.2.1-blue?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.2.2-blue?style=for-the-badge">
   <a href="https://github.com/kAly-59/auto-jacket-restore/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/kAly-59/auto-jacket-restore/total?color=7057a8&amp;style=for-the-badge"></a>
 </p>
 
@@ -41,7 +41,13 @@ Supports all jacket variants in [VISE](https://github.com/letilav0/VISE) and [Le
 
 Using a different loader or game build? Please let me know by [opening an issue](https://github.com/kAly-59/auto-jacket-restore/issues).
 
-## Installation
+## Optional VISE plugin
+
+If the police are looking for your outfit when you remove body armor, AJR can wait until the clothing alert clears before restoring your jacket. Wanted stars alone won’t delay restoration.
+
+**VISE is optional.** For this feature, install VISE and extract [`AutoJacketRestore-VISE.zip`](https://github.com/kAly-59/auto-jacket-restore/releases/latest/download/AutoJacketRestore-VISE.zip) into your loader’s folder with the game closed. Merge `mods` and `plugins`. The ZIP includes the standalone DLL and `plugins/AJR-ClothingGuard.asi`. Remove the ASI to return to the usual behavior.
+
+## Installation (standalone)
 1. Close the game and its loader.
 2. Download [`AutoJacketRestore.dll`](https://github.com/kAly-59/auto-jacket-restore/releases/latest/download/AutoJacketRestore.dll) from the [latest release](https://github.com/kAly-59/auto-jacket-restore/releases/latest).
 3. Remove any older AJR DLL or `ArmorOverJacket.dll` from the loader's `mods` directory, then place the new DLL there. Install only one jacket mod.

@@ -1,0 +1,4 @@
+LIBRARY AJR-ClothingGuard.asi
+EXPORTS
+vise_plugin_init
+vise_plugin_shutdown

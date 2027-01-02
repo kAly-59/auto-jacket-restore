@@ -1,0 +1,3 @@
+LIBRARY AutoJacketRestore.dll
+EXPORTS
+AJR_ClothingSignalV1

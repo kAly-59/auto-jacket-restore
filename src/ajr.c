@@ -1,4 +1,4 @@
-/* Auto Jacket Restore 1.2.1: shared identity-bound armor-cycle wardrobe memory. */
+/* Auto Jacket Restore 1.2.2: shared identity-bound armor-cycle wardrobe memory. */
 typedef unsigned long long U64; typedef unsigned int U32; typedef unsigned short U16; typedef unsigned char U8; typedef void *H; typedef int BOOL; typedef U64 SIZE;
 #define MS __attribute__((ms_abi))
 extern U32 MS GetModuleFileNameW(H,U16*,U32);
@@ -377,6 +377,7 @@ static void common_outfit_evidence(H f){
  n+=fingerprint(0x0399981d,outfit_cap_sig9,sizeof outfit_cap_sig9);
  logtext(f,"COMMON_OUTFIT_CAPABILITY: ");logtext(f,n==6?"MATCH (READ ONLY)\r\n":"UNVERIFIED (READ ONLY)\r\n");
 }
+#include "signal.h"
 static void restore_step(void){
  if(__atomic_load_n(&conflict_stop,__ATOMIC_ACQUIRE)||__atomic_load_n(&pending_cancelled,__ATOMIC_ACQUIRE)){restore_result=3;return;}
  if(!restore_layout_ok||!fingerprint(0x019E4DD0,resident_sig,sizeof resident_sig)||!fingerprint(0x007A0E80,request_sig,sizeof request_sig)||!fingerprint(0x007A0EE0,request_tail,sizeof request_tail)||!fingerprint(0x019E4E60,equip_sig,sizeof equip_sig)||!fingerprint(0x019E4EE0,equip_tail,sizeof equip_tail)){restore_result=4;return;}
@@ -393,6 +394,7 @@ static void restore_step(void){
    if(snap!=SNAP_MATCH){restore_result=snap==SNAP_CHANGED?7:3;return;}
    if(!readmem(pending_build.ped+0x28,&again,8)||again!=proxy){restore_result=3;return;}}
   if(__atomic_load_n(&pending_cancelled,__ATOMIC_ACQUIRE)){restore_result=3;return;}
+  if(!pending_anchor&&current_signal()==2){restore_result=8;return;}
   restore_result=((Equip)(game_base+0x019E4E60))((void*)pending_build.ped,engine_key,1,0,empty_done,empty_failed)?1:5;
   return;
  }
@@ -494,6 +496,7 @@ static int queue_builder(H f,const struct Outfit*t,const struct Piece*p,const st
   if(!ar||pr!=3-ar){logtext(f,"PARTNER_RESTORE: MODEL_IDENTITY_UNVERIFIED\r\n");return 0;}
   pending_auto_role=pr;
  }
+ if(!anchor)copy(&queued_piece,p,sizeof *p);
  pending_anchor=anchor?anchor->ped:0;pending_anchor_ecs=anchor?anchor->ecs:0;pending_anchor_model=anchor?anchor->model:0;pending_anchor_body=anchor?anchor->body_field:0;
  pending_build.ped=t->ped;pending_build.model=t->model;pending_build.ecs=t->ecs;pending_build.body=t->body_field;pending_build.item=p->item;pending_build.cat=p->cat;pending_build.pack=u32(p->derived_key+4);pending_build.gender=t->gender;copy(pending_build.key,p->derived_key,12);copy(&pending_outfit,t,sizeof pending_outfit);engine_result=resident_result=restore_result=request_count=poll_count=0;
  if(++pending_job_serial==0)pending_job_serial=1;
@@ -511,6 +514,7 @@ static void report_bridge(H f){
   if(engine_result!=1){partner_event(engine_result==5?PARTNER_EVENT_RETRY:PARTNER_EVENT_CANCEL);__atomic_store_n(&ajr_dispatch_state,0,__ATOMIC_RELEASE);return;}
   if(request_count!=last_requests){last_requests=request_count;logtext(f,"ASSET_REQUEST_COUNT=");hex(f,request_count,2);logtext(f,"\r\n");}
   if(!restore_result){__atomic_store_n(&ajr_dispatch_state,5,__ATOMIC_RELEASE);return;}
+  if(restore_result==8&&!pending_anchor){defer_active(f,&pending_outfit,&queued_piece);__atomic_store_n(&ajr_dispatch_state,0,__ATOMIC_RELEASE);return;}
   logtext(f,restore_result==1?"RESTORE: EQUIP_QUEUED\r\n":restore_result==2?"RESTORE: REQUEST_REJECTED\r\n":restore_result==3?"RESTORE: PLAYER_OR_OUTFIT_CHANGED_OR_PROXY_MISSING\r\n":restore_result==4?"RESTORE: SIGNATURE_UNVERIFIED\r\n":restore_result==5?"RESTORE: EQUIP_REFUSED\r\n":restore_result==7?"RESTORE: OUTFIT_CHANGED_BEFORE_EQUIP\r\n":"RESTORE: LOAD_TIMEOUT\r\n");
   if(restore_result==1){observed_until=tick+12;observed_run=absent_run=observed_tick=0;}
   partner_event(restore_result==1?PARTNER_EVENT_ACCEPTED:restore_result==7?PARTNER_EVENT_RETRY:PARTNER_EVENT_CANCEL);
@@ -673,6 +677,7 @@ static int wardrobe_recover_active(H f,const struct Outfit*t,const struct Wardro
  saved_n=1;copy(&saved[0],&w->piece,sizeof saved[0]);saved_ped=t->ped;saved_ecs=t->ecs;saved_model=t->model;saved_body=t->body_field;saved_body_valid=t->body_valid;last_outer_tick=tick;active_from_memory=1;
  logtext(f,"WARDROBE_MEMORY: ACTIVE_JACKET_RECOVERED\r\n");return 1;
 }
+#include "defer.h"
 static struct Piece active_retry_piece;
 static U64 active_retry_ped,active_retry_model;
 static U32 active_retry_ecs,active_retry_body,active_retry_until;
@@ -681,13 +686,14 @@ static void active_retry_tick(H f,const struct Outfit*t){
  if(tick>=active_retry_until||!t->body_valid||t->ped!=active_retry_ped||t->ecs!=active_retry_ecs||t->model!=active_retry_model||t->body_field!=active_retry_body||hasarmor(t)){active_retry_until=0;return;}
  for(U32 i=0;i<t->n;i++)if(jacket(t->part[i].cat)){active_retry_until=0;return;}
  if(observed_until||__atomic_load_n(&ajr_dispatch_state,__ATOMIC_ACQUIRE)!=0)return;
- active_retry_until=0;restore_validated(f,t,&active_retry_piece,0);
+ active_retry_until=0;if(current_signal()==2){defer_active(f,t,&active_retry_piece);return;}restore_validated(f,t,&active_retry_piece,0);
 }
 static void restore_preflight(H f,const struct Outfit*t){
  if(!saved_n){logtext(f,"RESTORE_PREFLIGHT: NO_SAVED_JACKET\r\n");return;}
  if(saved_n!=1){logtext(f,"RESTORE_PREFLIGHT: MULTIPLE_OUTER_PIECES (SKIP)\r\n");return;}
  if(!saved_body_valid||!t->body_valid||saved_ped!=t->ped||saved_ecs!=t->ecs||saved_model!=t->model||saved_body!=t->body_field){logtext(f,"RESTORE_PREFLIGHT: IDENTITY_OR_KEY_UNVERIFIED (SKIP)\r\n");return;}
  wardrobe_remember(t,&saved[0]);
+ if(current_signal()==2){active_retry_until=0;defer_active(f,t,&saved[0]);return;}
  if(pending_job_serial&&(observed_until||__atomic_load_n(&ajr_dispatch_state,__ATOMIC_ACQUIRE)!=0)){
   copy(&active_retry_piece,&saved[0],sizeof active_retry_piece);active_retry_ped=t->ped;active_retry_model=t->model;active_retry_ecs=t->ecs;active_retry_body=t->body_field;active_retry_until=tick+24;
   logtext(f,pending_anchor?"RESTORE: WAITING_FOR_PARTNER_JOB\r\n":"RESTORE: WAITING_FOR_PREVIOUS_JOB\r\n");return;
@@ -971,7 +977,7 @@ static void partner_restore_tick(H f,U64 game,int slot,const struct Outfit*activ
  partner_previous_armor=now;
 }
 static U32 MS worker(H self){H pinned=0;if(!GetModuleHandleExW(5,(const U16*)(U64)worker,&pinned))return 0;U32 n=GetModuleFileNameW(self,path,2048),start=0;if(!n||n>=2048)return 0;for(U32 i=0;i<n;i++)if(path[i]=='\\'||path[i]=='/')start=i+1;if(start+sizeof(logname)/2>2048)return 0;for(U32 i=0;i<sizeof(logname)/2;i++)path[start+i]=logname[i];H f=CreateFileW(path,0x40000000,1,0,2,0x80,0);if(f==(H)-1)return 0;
- logtext(f,"Auto Jacket Restore v1.2.1 (x64)\r\nKnown profiles: VODKA 0.9.2 / VODKA Continued / Darner / LMB (capability detection, no loader-name gate)\r\nGame hooks: 4 verified vtable slots only; Game writes: guarded single-piece equip\r\nWaiting for game image...\r\n");U64 game=0;for(U32 i=0;i<30;i++){if(conflict_detected(f))goto end;game=find_image();if(game)break;Sleep(2000);}if(!game){logtext(f,"Game image not found.\r\n");goto end;}
+ logtext(f,"Auto Jacket Restore v1.2.2 (x64)\r\nGame hooks: 4 verified vtable slots only; Game writes: guarded single-piece equip\r\nWaiting for game image...\r\n");U64 game=0;for(U32 i=0;i<30;i++){if(conflict_detected(f))goto end;game=find_image();if(game)break;Sleep(2000);}if(!game){logtext(f,"Game image not found.\r\n");goto end;}
  if(!check(f,game,0x05172940,player_sig,sizeof player_sig,"Player worker")||!check(f,game,0x00FE83B0,meta,sizeof meta,"MetaPed resolver"))goto end;
  int slot=get_slot(game);if(slot<0){logtext(f,"MetaPed layout could not be decoded.\r\n");dump(f,game,0x00FE83B0,96,"MetaPed getter bytes");goto end;}logtext(f,"MetaPed component slot: ");hex(f,slot,2);logtext(f,"\r\n");game_base=game;metaped_slot=slot;equip_fingerprints(f,game);dispatch_evidence(f,game);logtext(f,"Waiting for active player (session-long)...\r\n");
  /* Keep the 0.5.2 snapshot and equality checks intact. A menu or slow
@@ -989,13 +995,13 @@ static U32 MS worker(H self){H pinned=0;if(!GetModuleHandleExW(5,(const U16*)(U6
  common_outfit_evidence(f);
  logtext(f,run_layout_ok?"RUNTIME_CAPABILITY: KNOWN_PROFILE\r\n":"RUNTIME_CAPABILITY: READ_ONLY (unknown profile; bounded recheck)\r\n");
  logtext(f,"PLAYER_OUTFIT_READ: OK\r\nWatching clothing changes for the entire game session.\r\nPARTNER_AUTO: automatic identification enabled; switch fallback for unknown models.\r\n");detect(f,&b);partner_probe(f,game,slot,&b);
- for(;;){Sleep(500);tick++;if(conflict_detected(f))goto end;report_bridge(f);if(!snapshot(game,slot,&a)||!snapshot(game,slot,&b)||!eq(&a,&b)){observation_gap();if(observed_until&&tick>=observed_until){logtext(f,"RESTORE: NOT_OBSERVED\r\n");observed_until=0;}pause_partner_history(f,game);active_retry_until=0;if(++invalid>=4){zero(&last,sizeof last);saved_n=0;invalid=0;}continue;}invalid=0;
+ for(;;){Sleep(500);tick++;if(conflict_detected(f))goto end;report_bridge(f);if(!snapshot(game,slot,&a)||!snapshot(game,slot,&b)||!eq(&a,&b)){hold_update(f,0);observation_gap();if(observed_until&&tick>=observed_until){logtext(f,"RESTORE: NOT_OBSERVED\r\n");observed_until=0;}pause_partner_history(f,game);active_retry_until=0;if(++invalid>=4){zero(&last,sizeof last);saved_n=0;invalid=0;}continue;}invalid=0;
  if(runtime_retry&&tick>=runtime_retry*20){
   logtext(f,"RUNTIME_CAPABILITY: RECHECK\r\n");recheck_run_at_ready(f);
   if(run_layout_ok){equip_fingerprints(f,game);dispatch_evidence(f,game);if(run_layout_ok){if(conflict_detected(f))goto end;install_bridge(f);runtime_retry=0;logtext(f,bridge_installed?"RUNTIME_CAPABILITY: RECOVERED\r\n":"RUNTIME_CAPABILITY: BRIDGE_UNAVAILABLE\r\n");}}
   if(runtime_retry){runtime_retry++;if(runtime_retry>3){runtime_retry=0;logtext(f,"RUNTIME_CAPABILITY: READ_ONLY_FINAL\r\n");}}
  }
- wardrobe_follow(f,&b);partner_probe(f,game,slot,&b);if(!pending_anchor)observe_restore(f,&b);if(!eq(&last,&b))detect(f,&b);else if(!hasarmor(&b)){for(U32 k=0;k<b.n;k++)if(jacket(b.part[k].cat)&&b.part[k].item){last_outer_tick=tick;break;}}active_retry_tick(f,&b);partner_restore_tick(f,game,slot,&b);if(pending_anchor&&observed_until&&tick>=observed_until){logtext(f,"PARTNER_RESTORE: NOT_OBSERVED\r\n");observed_until=0;}}end:if(installed_mask){
+ hold_update(f,&b);wardrobe_follow(f,&b);partner_probe(f,game,slot,&b);if(!pending_anchor)observe_restore(f,&b);if(!eq(&last,&b))detect(f,&b);else if(!hasarmor(&b)){for(U32 k=0;k<b.n;k++)if(jacket(b.part[k].cat)&&b.part[k].item){last_outer_tick=tick;break;}}active_retry_tick(f,&b);partner_restore_tick(f,game,slot,&b);if(pending_anchor&&observed_until&&tick>=observed_until){logtext(f,"PARTNER_RESTORE: NOT_OBSERVED\r\n");observed_until=0;}}end:if(installed_mask){
  if(__atomic_load_n(&conflict_stop,__ATOMIC_ACQUIRE)){
   for(U32 i=0;i<8&&__atomic_load_n(&ajr_dispatch_state,__ATOMIC_ACQUIRE)==3;i++)Sleep(500);
   if(__atomic_load_n(&ajr_dispatch_state,__ATOMIC_ACQUIRE)!=3)remove_bridge(f);

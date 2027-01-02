@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.2 — Jacket restoration during police searches
+
+Putting your jacket back on could make the police stop recognizing your outfit. With the optional VISE plugin, AJR now waits until the clothing alert clears, then puts your jacket back on automatically. Wanted stars alone won’t delay it.
+
+**VISE is optional.** The standalone DLL restores your jacket as usual when you remove body armor.
+
+### Installation
+
+Close the game and choose **one** download.
+
+- **Standalone** — Replace the AJR DLL in your loader’s `mods` folder with `AutoJacketRestore.dll`.
+- **With VISE installed** — Extract `AutoJacketRestore-VISE.zip` into your loader’s folder, merging `mods` and `plugins`. The ZIP already includes the DLL.
+
 ## 1.2.1 — Improved restoration reliability
 
 - Improved jacket restoration when adding, removing or changing accessories and equipment.

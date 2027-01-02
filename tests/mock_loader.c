@@ -341,7 +341,7 @@ int main(int argc,char **argv){
  for(;u64(lookup);lookup+=8,iat+=8){void *fn=resolve((char *)m+u64(lookup)+2);memcpy(iat,&fn,8);}
  }
  int (MS *entry)(void *,unsigned,void *)=(void *)(m+u32(o+16));
- assert(entry(m,1,0)==1); assert(pending&&opened==0&&closed==1);if(!setjmp(session_exit))pending(pending_arg); assert(opened==1&&closed==(session_stopped?1:2));assert(strstr(logfile,"AutoJacketRestore.log"));assert(strstr(logbuf,"VODKA 0.9.2"));fprintf(stderr,"%s\n",logbuf);
+ assert(entry(m,1,0)==1); assert(pending&&opened==0&&closed==1);if(!setjmp(session_exit))pending(pending_arg); assert(opened==1&&closed==(session_stopped?1:2));assert(strstr(logfile,"AutoJacketRestore.log"));assert(strstr(logbuf,"Auto Jacket Restore v1.2.2 (x64)")&&!strstr(logbuf,"Known profiles:")&&!strstr(logbuf,"VODKA 0.9.2"));fprintf(stderr,"%s\n",logbuf);
  if(conflict_fixture){
   assert(strstr(logbuf,"CONFLICT: AOJ/JOA loaded, AJR disabled"));assert(!builds&&!requests&&!equips);
   for(unsigned i=0;i<4;i++)assert(*slot_ptr(i)==RUN);
