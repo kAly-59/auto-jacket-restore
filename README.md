@@ -39,7 +39,7 @@ If the police are looking for your outfit when you remove body armor, AJR can wa
 
 | Target | Status |
 | --- | --- |
-| Tequila v1.1.0 | **Tested in-game** |
+| Tequila v-2.0.0 | **Tested in-game** |
 | VODKA Continued v1.1.5 | **Tested in-game**  |
 | LARP More Better (LMB) v0.9.1 | Expected to work based on earlier AJR tests. Not retested with v1.2.1 |
 | Darner v2026.12.27.01 | Expected to work based on earlier AJR tests. Not retested with v1.2.1 |
